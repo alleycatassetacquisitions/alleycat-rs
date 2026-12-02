@@ -1,4 +1,4 @@
-FROM lukemathwalker/cargo-chef:latest-rust-1.95.0 AS chef
+FROM lukemathwalker/cargo-chef:latest-rust-1.100.1-bookworm AS chef
 WORKDIR /app
 RUN apt update && apt install lld clang -y
 

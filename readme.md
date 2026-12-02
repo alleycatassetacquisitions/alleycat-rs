@@ -13,7 +13,7 @@ database together on one machine with Docker Compose.
 - [Rustup](https://rustup.rs/), which provides Cargo
 
 You do not need Rust experience to deploy Alleycat. Rust is required to run the
-repository's task interface. The repository selects Rust `1.95.0`
+repository's task interface. The repository selects Rust `1.100.1`
 automatically; the first Cargo command may download that toolchain and compile
 the task program.
 
