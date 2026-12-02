@@ -1,4 +1,4 @@
-FROM rust:1.95.0-bookworm AS builder
+FROM rust:1.100.1-bookworm AS builder
 RUN cargo install sqlx-cli --version 0.8.6 --locked \
     --no-default-features --features rustls,postgres
 
