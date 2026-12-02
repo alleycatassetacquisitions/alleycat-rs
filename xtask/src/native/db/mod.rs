@@ -11,7 +11,7 @@ mod seed;
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Initialize standalone Postgres and apply migrations (not implemented yet).
+    /// Start the development database and apply pending migrations.
     Init,
     /// Seed the native database (not implemented yet).
     Seed,

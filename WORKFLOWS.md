@@ -20,7 +20,7 @@ Click a command to edit its Rust file; click its script to see the behavior to p
 | [stack logs](xtask/src/stack/logs/follow.rs) | Ready | Streams raw app logs without Compose colors or prefixes; pipe to a formatter if desired. |
 | [stack logs backup](xtask/src/stack/logs/backup.rs) | TBD | [backup_logs.sh](scripts/backup_logs.sh) |
 | [stack delete](xtask/src/stack/delete.rs) | Partial: confirmation only; then reports not implemented. | [delete_local_instance.sh](scripts/delete_local_instance.sh) |
-| [native db init](xtask/src/native/db/init.rs) | TBD | [init_db.sh](scripts/init_db.sh), including migrations |
+| [native db init](xtask/src/native/db/init.rs) | Ready | [init_db.sh](scripts/init_db.sh) calls this command. |
 | [native db seed](xtask/src/native/db/seed.rs) | TBD | [seed_db.sh](scripts/seed_db.sh), URL branch |
 | [native db reset](xtask/src/native/db/reset.rs) | TBD | [reset_db.sh](scripts/reset_db.sh) |
 | [native db delete](xtask/src/native/db/delete.rs) | TBD | [kill_db.sh](scripts/kill_db.sh) |
