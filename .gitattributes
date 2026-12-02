@@ -1,0 +1,3 @@
+/.sqlx/*.json linguist-generated
+/reylo.lock linguist-generated
+/static/device-apis/index.html linguist-generated
