@@ -7,7 +7,6 @@ This guide runs the API and database together on one machine with Docker Compose
 
 ## Requirements
 
-- Git
 - [Docker with Docker Compose](https://docs.docker.com/get-started/get-docker/)
 - [Rustup](https://rustup.rs/), which provides Cargo
 
