@@ -4,7 +4,16 @@ use actix_web::{get, patch, post, put};
 use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize};
 use sqlx::PgPool;
+use utoipa_actix_web::service_config::ServiceConfig;
 use uuid::Uuid;
+
+pub(super) fn configure(config: &mut ServiceConfig) {
+    config
+        .service(list_events)
+        .service(create_event)
+        .service(update_event)
+        .service(set_active_event);
+}
 
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]

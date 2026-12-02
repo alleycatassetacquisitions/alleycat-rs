@@ -5,7 +5,12 @@ use actix_web::{HttpResponse, error, get, put, web};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+use utoipa_actix_web::service_config::ServiceConfig;
 use uuid::Uuid;
+
+pub(super) fn configure(config: &mut ServiceConfig) {
+    config.service(get_game_state).service(set_delayed_scores);
+}
 
 #[derive(Serialize, utoipa::ToSchema)]
 struct ActiveEvent {

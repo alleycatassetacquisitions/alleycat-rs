@@ -3,7 +3,15 @@ use crate::routes::helpers::errors;
 use actix_web::{HttpResponse, error, get, patch, post, web};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+use utoipa_actix_web::service_config::ServiceConfig;
 use uuid::Uuid;
+
+pub(super) fn configure(config: &mut ServiceConfig) {
+    config
+        .service(create_team)
+        .service(rename_team)
+        .service(list_teams);
+}
 
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]

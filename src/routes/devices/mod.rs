@@ -7,7 +7,18 @@ pub use write::*;
 use crate::proto::alleycat::device::PdnComponentChecks;
 use jiff::Timestamp;
 use serde::Serialize;
+use utoipa_actix_web::service_config::ServiceConfig;
 use uuid::Uuid;
+
+pub(super) fn configure(config: &mut ServiceConfig) {
+    config
+        .service(write_device_report)
+        .service(create_device)
+        .service(create_device_inspection)
+        .service(list_devices)
+        .service(get_device)
+        .service(list_device_inspections);
+}
 
 #[derive(Debug, PartialEq, Serialize, utoipa::ToSchema)]
 pub(super) struct DeviceRecord {

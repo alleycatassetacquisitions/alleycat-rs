@@ -14,7 +14,14 @@ use jiff::Timestamp;
 use prost::Message;
 use serde::Serialize;
 use sqlx::{Acquire, PgPool};
+use utoipa_actix_web::service_config::ServiceConfig;
 use uuid::Uuid;
+
+pub(super) fn configure(config: &mut ServiceConfig) {
+    config
+        .service(get_quickdraw_matches)
+        .service(write_quickdraw_matches);
+}
 
 struct NewMatch {
     id: Uuid,

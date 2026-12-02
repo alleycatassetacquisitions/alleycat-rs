@@ -1,5 +1,10 @@
 use actix_web::HttpResponse;
 use actix_web::get;
+use utoipa_actix_web::service_config::ServiceConfig;
+
+pub(super) fn configure(config: &mut ServiceConfig) {
+    config.service(health_check);
+}
 
 #[utoipa::path(
     tag = "System", summary = "Check server availability",

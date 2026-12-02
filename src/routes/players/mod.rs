@@ -8,7 +8,18 @@ pub use update::*;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use utoipa_actix_web::service_config::ServiceConfig;
 use uuid::Uuid;
+
+pub(super) fn configure(config: &mut ServiceConfig) {
+    config
+        .service(get_players)
+        .service(get_player_by_pin)
+        .service(get_device_player_by_pin)
+        .service(get_player)
+        .service(update_player)
+        .service(register_player);
+}
 
 #[derive(Serialize, sqlx::FromRow, utoipa::ToSchema)]
 pub(super) struct PlayerResponse {

@@ -8,7 +8,16 @@ use actix_web::{error, get, web};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+use utoipa_actix_web::service_config::ServiceConfig;
 use uuid::Uuid;
+
+pub(super) fn configure(config: &mut ServiceConfig) {
+    config
+        .service(get_match_reports)
+        .service(get_match_disagreements)
+        .service(get_orphaned_match_reports)
+        .service(get_unassigned_match_reports);
+}
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
