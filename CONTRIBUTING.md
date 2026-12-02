@@ -3,13 +3,12 @@
 ## Requirements
 
 - [Docker with Docker Compose](https://docs.docker.com/get-started/get-docker/)
-- [Rustup](https://rustup.rs/)
-
+- [Rustup](https://rustup.rs/) provides Cargo and installs the Rust version pinned in
+  [rust-toolchain.toml](rust-toolchain.toml) on first use.
 
 ## Set up local development
 
-Install [Rustup](https://rustup.rs/) and [Docker with Compose](https://docs.docker.com/get-started/get-docker/).
-Start Docker, then run these commands from the repository root:
+After cloning the repository, start Docker and run these commands from the repository root:
 
 ```bash
 cargo xtask native db init
@@ -26,6 +25,26 @@ To run the API locally:
 ```bash
 cargo run
 ```
+
+With the server running, use a second terminal to check its health:
+
+```bash
+curl -i http://localhost:8000/health_check
+```
+
+A healthy server returns `200 OK`. The [API reference](docs/api.md) links to
+the HTTP endpoints, device messages, and OpenAPI specification for your running server.
+
+## Changing the server
+
+- For design choices and their rationale, start with the [architecture decisions](docs/adr/README.md).
+- For HTTP API changes, update the OpenAPI annotations on the affected routes.
+  For device message changes, update the comments in [the protobuf definition](proto/device_api.proto).
+  Follow the [documentation maintenance guide](xtask/src/docs/README.md) to regenerate and check the device reference.
+- For database changes, edit the [root schema](schema.sql) and follow the
+  [migration guide](docs/database-migrations.md). CI checks that applying the migrations produces that schema.
+
+## Database connections and CI
 
 API database connections limit each lock wait to 3 seconds and each SQL statement
 to 10 seconds. PostgreSQL terminates connections left idle in an open transaction
@@ -52,3 +71,15 @@ SQLX_OFFLINE=false cargo sqlx prepare --workspace -- --all-targets
 
 Include the `.sqlx/` changes in your commit. CI checks freshness and offline
 compilation. Avoid `scripts/prepare_sqlx.sh`: it resets the development database.
+
+## Running the deployed stack
+
+To run the API and PostgreSQL together in Docker, follow the
+[local deployment guide](docs/deploy.md#deploy-locally). It covers configuration,
+network access, and loading sample players and matches. The
+[local stack commands](docs/deploy.md#manage-the-local-stack) cover logs,
+rebuilds, and when a disposable database needs a reset.
+
+For a shared deployment, see [remote deployment and database](docs/deploy.md#remote-deployment-and-database)
+for health checks and migration commands, and [database backups and recovery](docs/database-backups.md)
+for backup and restore instructions.
