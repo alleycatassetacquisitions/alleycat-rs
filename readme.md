@@ -1,6 +1,6 @@
 # Alleycat server
 
-Alleycat is a Rust HTTP and Protobuf API backed by PostgreSQL. 
+Alleycat is a Rust HTTP and Protobuf API backed by PostgreSQL.
 
 Its purpose is to store game state for an immersive in-person game played on handheld devices.
 See [alleycat.agency](https://alleycat.agency) for more info.
