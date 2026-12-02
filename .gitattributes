@@ -1,0 +1,11 @@
+# GitHub collapses these generated files in pull request diffs so reviewers can
+# focus on the source changes. Expand a file to inspect the generated output.
+
+# SQLx uses this query metadata to check SQL at compile time without a database.
+/.sqlx/*.json linguist-generated
+
+# Reylo records checksums for the schema and each migration in this lock file.
+/reylo.lock linguist-generated
+
+# The server embeds this device API reference generated from the protobuf definitions.
+/static/device-apis/index.html linguist-generated
