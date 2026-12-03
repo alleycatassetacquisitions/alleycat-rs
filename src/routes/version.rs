@@ -1,5 +1,10 @@
 use actix_web::get;
 use actix_web::{HttpResponse, web};
+use utoipa_actix_web::service_config::ServiceConfig;
+
+pub(super) fn configure(config: &mut ServiceConfig) {
+    config.service(get_version);
+}
 
 /// Deployment metadata captured once, before the server starts.
 #[derive(serde::Serialize, utoipa::ToSchema)]

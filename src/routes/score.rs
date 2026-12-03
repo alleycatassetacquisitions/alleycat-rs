@@ -4,7 +4,12 @@ use crate::routes::helpers::pagination::{Pagination, PaginationQuery};
 use actix_web::{error, get, web};
 use serde::Serialize;
 use sqlx::PgPool;
+use utoipa_actix_web::service_config::ServiceConfig;
 use uuid::Uuid;
+
+pub(super) fn configure(config: &mut ServiceConfig) {
+    config.service(get_player_scores);
+}
 
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct RankedPlayer {

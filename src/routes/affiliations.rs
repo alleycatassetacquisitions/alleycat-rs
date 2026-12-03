@@ -3,7 +3,18 @@ use crate::routes::helpers::errors;
 use actix_web::{HttpResponse, error, get, patch, post, web};
 use serde::{Deserialize, Deserializer, Serialize};
 use sqlx::{PgPool, Postgres, Transaction};
+use utoipa_actix_web::service_config::ServiceConfig;
 use uuid::Uuid;
+
+pub(super) fn configure(config: &mut ServiceConfig) {
+    config
+        .service(create_affiliation_category)
+        .service(update_affiliation_category)
+        .service(list_affiliation_categories)
+        .service(create_affiliation)
+        .service(rename_affiliation)
+        .service(list_affiliations);
+}
 
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]

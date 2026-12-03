@@ -1,3 +1,5 @@
+use utoipa_actix_web::service_config::ServiceConfig;
+
 mod affiliations;
 mod device_logs;
 mod devices;
@@ -30,3 +32,19 @@ pub use teams::*;
 pub use version::*;
 
 pub use affiliations::*;
+
+pub(crate) fn configure(config: &mut ServiceConfig) {
+    health::configure(config);
+    version::configure(config);
+    devices::configure(config);
+    device_logs::configure(config);
+    players::configure(config);
+    events::configure(config);
+    game_state::configure(config);
+    affiliations::configure(config);
+    teams::configure(config);
+    scoring::configure(config);
+    quickdraw_reports::configure(config);
+    quickdraw::configure(config);
+    score::configure(config);
+}
