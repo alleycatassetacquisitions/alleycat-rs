@@ -1,5 +1,6 @@
-use crate::events::{get_active_event_id, lock_active_event};
+use crate::events::get_active_event_id;
 use crate::routes::helpers::errors;
+use crate::routes::write_in_active_event;
 use actix_web::{HttpResponse, error, get, patch, post, web};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -39,11 +40,29 @@ fn validate_name(name: &str) -> actix_web::Result<()> {
     Ok(())
 }
 
-fn database_error(error: sqlx::Error) -> actix_web::Error {
-    if error.as_database_error().and_then(|e| e.constraint()) == Some("teams_event_name_key") {
-        return error::ErrorConflict("Team name already exists in this event");
+struct TeamError(actix_web::Error);
+
+impl From<sqlx::Error> for TeamError {
+    fn from(error: sqlx::Error) -> Self {
+        if error.as_database_error().and_then(|e| e.constraint()) == Some("teams_event_name_key") {
+            return Self(error::ErrorConflict(
+                "Team name already exists in this event",
+            ));
+        }
+        Self(errors::database_error(error, "Team operation failed"))
     }
-    errors::database_error(error, "Team operation failed")
+}
+
+impl From<actix_web::Error> for TeamError {
+    fn from(error: actix_web::Error) -> Self {
+        Self(error)
+    }
+}
+
+impl From<TeamError> for actix_web::Error {
+    fn from(error: TeamError) -> Self {
+        error.0
+    }
 }
 
 #[utoipa::path(
@@ -61,26 +80,23 @@ fn database_error(error: sqlx::Error) -> actix_web::Error {
 pub async fn create_team(
     body: web::Json<TeamName>,
     pool: web::Data<PgPool>,
-) -> actix_web::Result<HttpResponse> {
+) -> Result<HttpResponse, TeamError> {
     validate_name(&body.name)?;
-    let mut transaction = pool.begin().await.map_err(database_error)?;
-    let event_id = lock_active_event(&mut transaction)
-        .await
-        .map_err(database_error)?
-        .ok_or_else(|| error::ErrorConflict("No active event"))?;
-    let team = sqlx::query_as!(
-        TeamResponse,
-        "INSERT INTO teams (event_id, name)
+    write_in_active_event(&pool, async |connection, event_id| {
+        let team = sqlx::query_as!(
+            TeamResponse,
+            "INSERT INTO teams (event_id, name)
          SELECT id, $2 FROM events WHERE id = $1
          RETURNING id, event_id, name",
-        event_id,
-        body.name.trim()
-    )
-    .fetch_one(&mut *transaction)
+            event_id,
+            body.name.trim()
+        )
+        .fetch_one(connection)
+        .await?;
+        Ok(team)
+    })
     .await
-    .map_err(database_error)?;
-    transaction.commit().await.map_err(database_error)?;
-    Ok(HttpResponse::Created().json(team))
+    .map(|team| HttpResponse::Created().json(team))
 }
 
 #[utoipa::path(
@@ -103,28 +119,25 @@ pub async fn rename_team(
     path: web::Path<Uuid>,
     body: web::Json<TeamName>,
     pool: web::Data<PgPool>,
-) -> actix_web::Result<HttpResponse> {
+) -> Result<HttpResponse, TeamError> {
     validate_name(&body.name)?;
     let id = *path;
-    let mut transaction = pool.begin().await.map_err(database_error)?;
-    let event_id = lock_active_event(&mut transaction)
-        .await
-        .map_err(database_error)?
-        .ok_or_else(|| error::ErrorConflict("No active event"))?;
-    let team = sqlx::query_as!(
-        TeamResponse,
-        "UPDATE teams SET name = $3 WHERE event_id = $1 AND id = $2
+    write_in_active_event(&pool, async |connection, event_id| {
+        let team = sqlx::query_as!(
+            TeamResponse,
+            "UPDATE teams SET name = $3 WHERE event_id = $1 AND id = $2
          RETURNING id, event_id, name",
-        event_id,
-        id,
-        body.name.trim()
-    )
-    .fetch_optional(&mut *transaction)
+            event_id,
+            id,
+            body.name.trim()
+        )
+        .fetch_optional(connection)
+        .await?
+        .ok_or_else(|| error::ErrorNotFound("Team not found in this event"))?;
+        Ok(team)
+    })
     .await
-    .map_err(database_error)?
-    .ok_or_else(|| error::ErrorNotFound("Team not found in this event"))?;
-    transaction.commit().await.map_err(database_error)?;
-    Ok(HttpResponse::Ok().json(team))
+    .map(|team| HttpResponse::Ok().json(team))
 }
 
 #[utoipa::path(
@@ -137,10 +150,9 @@ pub async fn rename_team(
     )
 )]
 #[get("/teams")]
-pub async fn list_teams(pool: web::Data<PgPool>) -> actix_web::Result<HttpResponse> {
+pub async fn list_teams(pool: web::Data<PgPool>) -> Result<HttpResponse, TeamError> {
     let event_id = get_active_event_id(pool.get_ref())
-        .await
-        .map_err(database_error)?
+        .await?
         .ok_or_else(|| error::ErrorConflict("No active event"))?;
     let teams = sqlx::query_as!(
         TeamResponse,
@@ -148,7 +160,6 @@ pub async fn list_teams(pool: web::Data<PgPool>) -> actix_web::Result<HttpRespon
         event_id
     )
     .fetch_all(pool.get_ref())
-    .await
-    .map_err(database_error)?;
+    .await?;
     Ok(HttpResponse::Ok().json(teams))
 }

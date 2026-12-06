@@ -239,6 +239,13 @@ async fn membership_is_nullable_event_scoped_and_stable_across_rename() {
 #[tokio::test]
 async fn teams_require_an_active_event_even_when_other_events_exist() {
     let app = spawn_app().await;
+    // Team writes validate the name before looking up the active event.
+    assert_text_error(
+        app.request_json(Method::POST, "/teams", json!({"name": " "}))
+            .await,
+        400,
+    )
+    .await;
     app.activate_new_event().await;
     let response = app
         .request_json(Method::POST, "/teams", json!({"name": "Runners"}))

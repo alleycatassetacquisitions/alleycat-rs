@@ -52,3 +52,42 @@ async fn event_switch_times_out_when_registration_holds_the_selection_lock() {
         .await
         .expect("The event switch should succeed after the lock is released");
 }
+
+#[tokio::test]
+async fn active_event_write_holds_the_selection_and_rolls_back_on_error() {
+    use alleycat_rs::routes::write_in_active_event;
+
+    let app = spawn_app().await;
+    let selected = app.activate_new_event().await;
+    let result: Result<(), Box<dyn std::error::Error>> =
+        write_in_active_event(&app.db_pool, async |connection, event_id| {
+            assert_eq!(event_id, selected);
+            sqlx::query("INSERT INTO teams (event_id, name) VALUES ($1, 'Uncommitted')")
+                .bind(event_id)
+                .execute(connection)
+                .await?;
+
+            // A second connection cannot take the lock an event switch needs.
+            let blocked = sqlx::query("SELECT id FROM app_state WHERE id = 1 FOR UPDATE NOWAIT")
+                .execute(&app.db_pool)
+                .await
+                .unwrap_err();
+            assert_eq!(
+                blocked.as_database_error().unwrap().code().as_deref(),
+                Some(SQLSTATE_LOCK_NOT_AVAILABLE)
+            );
+            Err("cancel this write".into())
+        })
+        .await;
+    assert_eq!(result.unwrap_err().to_string(), "cancel this write");
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM teams WHERE event_id = $1")
+        .bind(selected)
+        .fetch_one(&app.db_pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+    sqlx::query("UPDATE app_state SET active_event_id = NULL WHERE id = 1")
+        .execute(&app.db_pool)
+        .await
+        .unwrap();
+}

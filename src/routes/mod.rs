@@ -1,5 +1,6 @@
 use utoipa_actix_web::service_config::ServiceConfig;
 
+mod active_event;
 mod affiliations;
 mod device_logs;
 mod devices;
@@ -17,6 +18,7 @@ mod scoring;
 mod teams;
 mod version;
 
+pub use active_event::write_in_active_event;
 pub use device_logs::*;
 pub use devices::*;
 pub use documentation::configure_documentation;
