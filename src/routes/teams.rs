@@ -1,5 +1,5 @@
 use crate::events::get_active_event_id;
-use crate::routes::helpers::errors;
+use crate::routes::helpers::errors::{ApiError, ApiResult};
 use crate::routes::write_in_active_event;
 use actix_web::{HttpResponse, error, get, patch, post, web};
 use serde::{Deserialize, Serialize};
@@ -40,29 +40,16 @@ fn validate_name(name: &str) -> actix_web::Result<()> {
     Ok(())
 }
 
-struct TeamError(actix_web::Error);
-
-impl From<sqlx::Error> for TeamError {
-    fn from(error: sqlx::Error) -> Self {
-        if error.as_database_error().and_then(|e| e.constraint()) == Some("teams_event_name_key") {
-            return Self(error::ErrorConflict(
-                "Team name already exists in this event",
-            ));
-        }
-        Self(errors::database_error(error, "Team operation failed"))
+fn duplicate_name(error: sqlx::Error) -> ApiError {
+    if error.as_database_error().and_then(|e| e.constraint()) == Some("teams_event_name_key") {
+        error::ErrorConflict("Team name already exists in this event").into()
+    } else {
+        error.into()
     }
 }
 
-impl From<actix_web::Error> for TeamError {
-    fn from(error: actix_web::Error) -> Self {
-        Self(error)
-    }
-}
-
-impl From<TeamError> for actix_web::Error {
-    fn from(error: TeamError) -> Self {
-        error.0
-    }
+fn team_error(error: ApiError) -> actix_web::Error {
+    error.with_database_message("Team operation failed")
 }
 
 #[utoipa::path(
@@ -80,10 +67,10 @@ impl From<TeamError> for actix_web::Error {
 pub async fn create_team(
     body: web::Json<TeamName>,
     pool: web::Data<PgPool>,
-) -> Result<HttpResponse, TeamError> {
+) -> actix_web::Result<HttpResponse> {
     validate_name(&body.name)?;
-    write_in_active_event(&pool, async |connection, event_id| {
-        let team = sqlx::query_as!(
+    let team = write_in_active_event(&pool, async |connection, event_id| {
+        sqlx::query_as!(
             TeamResponse,
             "INSERT INTO teams (event_id, name)
          SELECT id, $2 FROM events WHERE id = $1
@@ -92,11 +79,12 @@ pub async fn create_team(
             body.name.trim()
         )
         .fetch_one(connection)
-        .await?;
-        Ok(team)
+        .await
+        .map_err(duplicate_name)
     })
     .await
-    .map(|team| HttpResponse::Created().json(team))
+    .map_err(team_error)?;
+    Ok(HttpResponse::Created().json(team))
 }
 
 #[utoipa::path(
@@ -119,10 +107,10 @@ pub async fn rename_team(
     path: web::Path<Uuid>,
     body: web::Json<TeamName>,
     pool: web::Data<PgPool>,
-) -> Result<HttpResponse, TeamError> {
+) -> actix_web::Result<HttpResponse> {
     validate_name(&body.name)?;
     let id = *path;
-    write_in_active_event(&pool, async |connection, event_id| {
+    let team = write_in_active_event(&pool, async |connection, event_id| {
         let team = sqlx::query_as!(
             TeamResponse,
             "UPDATE teams SET name = $3 WHERE event_id = $1 AND id = $2
@@ -132,12 +120,14 @@ pub async fn rename_team(
             body.name.trim()
         )
         .fetch_optional(connection)
-        .await?
+        .await
+        .map_err(duplicate_name)?
         .ok_or_else(|| error::ErrorNotFound("Team not found in this event"))?;
         Ok(team)
     })
     .await
-    .map(|team| HttpResponse::Ok().json(team))
+    .map_err(team_error)?;
+    Ok(HttpResponse::Ok().json(team))
 }
 
 #[utoipa::path(
@@ -150,8 +140,13 @@ pub async fn rename_team(
     )
 )]
 #[get("/teams")]
-pub async fn list_teams(pool: web::Data<PgPool>) -> Result<HttpResponse, TeamError> {
-    let event_id = get_active_event_id(pool.get_ref())
+pub async fn list_teams(pool: web::Data<PgPool>) -> actix_web::Result<HttpResponse> {
+    let teams = teams_in_active_event(&pool).await.map_err(team_error)?;
+    Ok(HttpResponse::Ok().json(teams))
+}
+
+async fn teams_in_active_event(pool: &PgPool) -> ApiResult<Vec<TeamResponse>> {
+    let event_id = get_active_event_id(pool)
         .await?
         .ok_or_else(|| error::ErrorConflict("No active event"))?;
     let teams = sqlx::query_as!(
@@ -159,7 +154,7 @@ pub async fn list_teams(pool: web::Data<PgPool>) -> Result<HttpResponse, TeamErr
         "SELECT id, event_id, name FROM teams WHERE event_id = $1 ORDER BY name, id",
         event_id
     )
-    .fetch_all(pool.get_ref())
+    .fetch_all(pool)
     .await?;
-    Ok(HttpResponse::Ok().json(teams))
+    Ok(teams)
 }
