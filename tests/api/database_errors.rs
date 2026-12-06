@@ -23,9 +23,9 @@ async fn unexpected_constraints_are_not_reported_as_name_conflicts_or_exposed() 
         500,
     )
     .await;
+    assert_eq!(team_error, "Team operation failed");
     let player_error =
         assert_text_error(app.post_players(json!({"name": "Rejected"})).await, 500).await;
-    // Assert against private fixture details, not the public message's wording.
     for body in [team_error, player_error] {
         for private_detail in [
             "private_team_detail",

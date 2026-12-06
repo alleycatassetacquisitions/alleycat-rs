@@ -1,5 +1,6 @@
-use crate::events::{get_active_event_id, lock_active_event};
-use crate::routes::helpers::errors;
+use crate::events::get_active_event_id;
+use crate::routes::helpers::errors::{ApiError, ApiResult};
+use crate::routes::write_in_active_event;
 use actix_web::{HttpResponse, error, get, patch, post, web};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -39,11 +40,16 @@ fn validate_name(name: &str) -> actix_web::Result<()> {
     Ok(())
 }
 
-fn database_error(error: sqlx::Error) -> actix_web::Error {
+fn duplicate_name(error: sqlx::Error) -> ApiError {
     if error.as_database_error().and_then(|e| e.constraint()) == Some("teams_event_name_key") {
-        return error::ErrorConflict("Team name already exists in this event");
+        error::ErrorConflict("Team name already exists in this event").into()
+    } else {
+        error.into()
     }
-    errors::database_error(error, "Team operation failed")
+}
+
+fn team_error(error: ApiError) -> actix_web::Error {
+    error.with_database_message("Team operation failed")
 }
 
 #[utoipa::path(
@@ -63,23 +69,21 @@ pub async fn create_team(
     pool: web::Data<PgPool>,
 ) -> actix_web::Result<HttpResponse> {
     validate_name(&body.name)?;
-    let mut transaction = pool.begin().await.map_err(database_error)?;
-    let event_id = lock_active_event(&mut transaction)
-        .await
-        .map_err(database_error)?
-        .ok_or_else(|| error::ErrorConflict("No active event"))?;
-    let team = sqlx::query_as!(
-        TeamResponse,
-        "INSERT INTO teams (event_id, name)
+    let team = write_in_active_event(&pool, async |connection, event_id| {
+        sqlx::query_as!(
+            TeamResponse,
+            "INSERT INTO teams (event_id, name)
          SELECT id, $2 FROM events WHERE id = $1
          RETURNING id, event_id, name",
-        event_id,
-        body.name.trim()
-    )
-    .fetch_one(&mut *transaction)
+            event_id,
+            body.name.trim()
+        )
+        .fetch_one(connection)
+        .await
+        .map_err(duplicate_name)
+    })
     .await
-    .map_err(database_error)?;
-    transaction.commit().await.map_err(database_error)?;
+    .map_err(team_error)?;
     Ok(HttpResponse::Created().json(team))
 }
 
@@ -106,24 +110,23 @@ pub async fn rename_team(
 ) -> actix_web::Result<HttpResponse> {
     validate_name(&body.name)?;
     let id = *path;
-    let mut transaction = pool.begin().await.map_err(database_error)?;
-    let event_id = lock_active_event(&mut transaction)
-        .await
-        .map_err(database_error)?
-        .ok_or_else(|| error::ErrorConflict("No active event"))?;
-    let team = sqlx::query_as!(
-        TeamResponse,
-        "UPDATE teams SET name = $3 WHERE event_id = $1 AND id = $2
+    let team = write_in_active_event(&pool, async |connection, event_id| {
+        let team = sqlx::query_as!(
+            TeamResponse,
+            "UPDATE teams SET name = $3 WHERE event_id = $1 AND id = $2
          RETURNING id, event_id, name",
-        event_id,
-        id,
-        body.name.trim()
-    )
-    .fetch_optional(&mut *transaction)
+            event_id,
+            id,
+            body.name.trim()
+        )
+        .fetch_optional(connection)
+        .await
+        .map_err(duplicate_name)?
+        .ok_or_else(|| error::ErrorNotFound("Team not found in this event"))?;
+        Ok(team)
+    })
     .await
-    .map_err(database_error)?
-    .ok_or_else(|| error::ErrorNotFound("Team not found in this event"))?;
-    transaction.commit().await.map_err(database_error)?;
+    .map_err(team_error)?;
     Ok(HttpResponse::Ok().json(team))
 }
 
@@ -138,17 +141,20 @@ pub async fn rename_team(
 )]
 #[get("/teams")]
 pub async fn list_teams(pool: web::Data<PgPool>) -> actix_web::Result<HttpResponse> {
-    let event_id = get_active_event_id(pool.get_ref())
-        .await
-        .map_err(database_error)?
+    let teams = teams_in_active_event(&pool).await.map_err(team_error)?;
+    Ok(HttpResponse::Ok().json(teams))
+}
+
+async fn teams_in_active_event(pool: &PgPool) -> ApiResult<Vec<TeamResponse>> {
+    let event_id = get_active_event_id(pool)
+        .await?
         .ok_or_else(|| error::ErrorConflict("No active event"))?;
     let teams = sqlx::query_as!(
         TeamResponse,
         "SELECT id, event_id, name FROM teams WHERE event_id = $1 ORDER BY name, id",
         event_id
     )
-    .fetch_all(pool.get_ref())
-    .await
-    .map_err(database_error)?;
-    Ok(HttpResponse::Ok().json(teams))
+    .fetch_all(pool)
+    .await?;
+    Ok(teams)
 }
