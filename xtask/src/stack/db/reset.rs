@@ -7,7 +7,7 @@ pub fn run() -> Result<()> {
     super::super::doctor::run()?;
 
     eprintln!(
-        "This permanently deletes all local Compose database data and replaces it with sample data."
+        "This permanently deletes local PostgreSQL and MQTT data and seeds a sample database."
     );
     eprintln!("The local stack will be stopped. No backup will be made.");
     eprint!("Type 'reset' to confirm: ");

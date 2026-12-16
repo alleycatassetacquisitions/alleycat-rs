@@ -32,7 +32,7 @@ pub(super) fn run() -> Result<()> {
     }
     if requires_reset(std::str::from_utf8(&output.stdout)?) {
         bail!(
-            "Pending migrations require a database reset. Run `cargo xtask stack db reset`. This deletes all local database data, applies migrations, and seeds sample data."
+            "Pending migrations require a database reset. Run `cargo xtask stack db reset`. This deletes local PostgreSQL and MQTT data, applies migrations, and seeds sample data."
         );
     }
     Ok(())

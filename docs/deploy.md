@@ -1,6 +1,7 @@
 # Deploying
 
-This guide runs the API and database together on one machine with Docker Compose.
+This guide runs the API, PostgreSQL, and the Mosquitto MQTT broker on one
+machine with Docker Compose.
 
 > This deployment publishes an unauthenticated API on port `8000`. Use it only
 > on a trusted network; do not expose it directly to the internet.
@@ -68,13 +69,26 @@ timestamps, and team snapshots. It leaves scoring settings and periods alone.
 Existing players and matches can make the event totals larger than these fixtures.
 
 
+## MQTT broker
+
+Local clients can connect to `127.0.0.1:1883`. Set `MQTT_PORT` in `.env` to
+change the host port. Containers on the Compose network use `mosquitto:1883`.
+The broker accepts anonymous connections, so the host port is limited to
+loopback. Configure authentication before opening it to the field network.
+
+Run `docker compose ps mosquitto` to check broker health. Mosquitto saves
+persistent sessions, queued messages, and retained messages in the
+`mosquitto-data` volume on clean shutdown and every 30 seconds. A crash can
+lose changes since the last save. Clients must resume the same persistent
+session to receive queued messages.
+
 ## Manage the local stack
 
 ```bash
 # Follow API logs.
 cargo xtask stack logs
 
-# Stop the containers while preserving the database.
+# Stop the containers while preserving PostgreSQL and MQTT data.
 docker compose stop
 
 # Build and start (checks whether a database reset is required).
@@ -104,8 +118,8 @@ cargo xtask stack start
 ```
 
 PostgreSQL data remains in a Docker volume when the containers stop.
-To delete all local database data, rebuild the stack, apply all migrations, and
-load sample data, run:
+To delete both PostgreSQL and MQTT data, rebuild the stack, apply all
+migrations, and load sample data, run:
 
 ```bash
 cargo xtask stack db reset
@@ -115,8 +129,9 @@ This requires typing `reset` to confirm and does not make a backup. Use it only
 for disposable local data. Updates with new migrations require this reset;
 updates without pending migrations only need `cargo xtask stack start`.
 
-`scripts/delete_local_instance.sh` asks for confirmation, backs up logs and the
-database, and then deletes the local containers and database volume.
+`scripts/delete_local_instance.sh` asks for confirmation, backs up app logs and
+PostgreSQL, and then deletes the local containers and both data volumes.
+The backup excludes MQTT data.
 
 
 ## Remote deployment and database
