@@ -12,7 +12,7 @@ mod seed;
 pub enum Command {
     /// Seed the database with dummy data.
     Seed,
-    /// Delete local database data, rebuild, migrate, and seed the stack.
+    /// Delete local PostgreSQL and MQTT data, rebuild, migrate, and seed the stack.
     Reset,
     /// Save the whole Compose database as a timestamped SQL file.
     Backup(BackupArgs),

@@ -6,8 +6,8 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 cd "${PROJECT_ROOT}"
 
-echo >&2 "This deletes the local Docker containers, network, and Postgres data volume."
-echo >&2 "The script will back up app logs and the database before deleting anything."
+echo >&2 "This deletes the local Docker containers, network, and PostgreSQL and MQTT volumes."
+echo >&2 "The script backs up app logs and PostgreSQL only. MQTT data will be lost."
 read -r -p "Type 'delete local instance' to continue: " confirmation
 
 if [[ "${confirmation}" != "delete local instance" ]]; then
