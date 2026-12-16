@@ -1,12 +1,14 @@
-# GitHub collapses these files in pull request diffs. Tools write them, and CI
-# checks that they match their sources, so reviewers can focus on those sources.
+# GitHub collapses these generated files in pull request diffs. Expand any file
+# to inspect the output. CI checks that each file matches its source.
 # Migrations stay expanded because they show the SQL that deployments run.
 
-# SQLx query cache, written by `cargo sqlx prepare`.
-.sqlx/*.json linguist-generated=true
+# `cargo sqlx prepare` caches query metadata so SQLx can check queries at
+# compile time without a database.
+/.sqlx/*.json linguist-generated=true
 
-# Migration checksums, written by `cargo xtask db new`.
-reylo.lock linguist-generated=true
+# `cargo xtask db new` updates Reylo's checksums for the schema and each migration.
+/reylo.lock linguist-generated=true
 
-# Device API reference, written by `cargo xtask docs proto` from the .proto file.
-static/device-apis/index.html linguist-generated=true
+# `cargo xtask docs proto` generates the device API reference from the .proto
+# file. The server embeds the resulting HTML.
+/static/device-apis/index.html linguist-generated=true
