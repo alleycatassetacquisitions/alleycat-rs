@@ -30,7 +30,7 @@ pub fn run() -> Result<()> {
         bail!("Docker Compose teardown failed with {status}");
     }
 
-    super::super::start::run().context("database was reset, but stack startup failed")?;
+    super::super::start::run(None).context("database was reset, but stack startup failed")?;
     super::seed::run().context("database was reset, but seeding failed")?;
 
     println!("Local database reset complete: migrations applied and sample data seeded.");

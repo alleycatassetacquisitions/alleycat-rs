@@ -64,6 +64,7 @@ and whether still-relevant rationale was lost during consolidation.
 | [Device player lookups](device-player-lookups.md) | Why give PDNs a separate, filtered response and convert display text at the boundary? |
 | [Event affiliations](event-affiliations.md) | Why let each event define optional membership categories independently of gameplay roles? |
 | [Event API scope](event-api-scope.md) | Which operations follow the active event, and why are there exceptions? |
+| [MQTT transport](mqtt-transport.md) | Why do RDNs connect differently at the venue and through Cloudflare? |
 | [Player lifecycle](player-lifecycle.md) | Why retain inactive registrations and preserve their match history? |
 | [Player scoreboard](player-scoreboard.md) | Why calculate rankings from scoring matches and share ranks for equal scores? |
 | [Quickdraw ingestion](quickdraw-ingestion.md) | Why accept partial batches, trust match-time snapshots, and preserve the first completed result? |

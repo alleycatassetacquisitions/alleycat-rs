@@ -4418,6 +4418,7 @@ dependencies = [
  "clap",
  "dotenvy",
  "jiff",
+ "nix",
  "sqlx",
  "tokio",
  "url",

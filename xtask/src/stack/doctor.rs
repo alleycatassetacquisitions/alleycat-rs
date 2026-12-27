@@ -128,7 +128,12 @@ fn check_env_file() -> CheckResult {
 }
 
 fn check_env_keys() -> CheckResult {
-    const REQUIRED_KEYS: [&str; 3] = ["POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"];
+    const REQUIRED_KEYS: [&str; 4] = [
+        "POSTGRES_USER",
+        "POSTGRES_PASSWORD",
+        "POSTGRES_DB",
+        "MQTT_PASSWORD",
+    ];
 
     let values = match read_project_env() {
         Ok(values) => values,
