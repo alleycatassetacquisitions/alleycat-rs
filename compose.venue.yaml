@@ -1,0 +1,27 @@
+services:
+  mqtt-certs:
+    # Reuse the stack's OpenSSL installation, including at offline venues.
+    image: postgres:18
+    network_mode: none
+    tmpfs:
+      - /tmp
+    entrypoint: ["/bin/sh", "/scripts/issue-mqtt-cert.sh"]
+    environment:
+      MQTT_VENUE_IP: "${MQTT_VENUE_IP:?Set MQTT_VENUE_IP to the server's LAN address}"
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./.mqtt-tls:/ca
+      - mqtt-server-tls:/broker
+
+  mosquitto:
+    depends_on:
+      mqtt-certs:
+        condition: service_completed_successfully
+    command: ["mosquitto", "-c", "/mosquitto/config/venue.conf"]
+    ports:
+      - "${MQTT_VENUE_IP}:8883:8883"
+    volumes:
+      - mqtt-server-tls:/mosquitto/tls:ro
+
+volumes:
+  mqtt-server-tls:

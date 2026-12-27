@@ -1,13 +1,36 @@
 name: alleycat-rs
 
 services:
+  mqtt-password:
+    image: eclipse-mosquitto:2.1.4-alpine
+    user: mosquitto
+    network_mode: none
+    secrets:
+      - mqtt_password
+    volumes:
+      - mosquitto-data:/mosquitto/data
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        password=$$(cat /run/secrets/mqtt_password)
+        : "$${password:?Set MQTT_PASSWORD in .env}"
+        touch /mosquitto/data/passwords
+        printf '%s\n' "$$password" "$$password" | mosquitto_passwd /mosquitto/data/passwords alleycat
+
   mosquitto:
     image: eclipse-mosquitto:2.1.4-alpine
     restart: unless-stopped
+    user: mosquitto
+    depends_on:
+      mqtt-password:
+        condition: service_completed_successfully
+    command: ["mosquitto", "-c", "/mosquitto/config/common/mosquitto.conf"]
     ports:
       - "127.0.0.1:${MQTT_PORT:-1883}:1883"
+      - "127.0.0.1:${MQTT_WS_PORT:-9001}:9001"
     volumes:
-      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto:/mosquitto/config:ro
       - mosquitto-data:/mosquitto/data
     healthcheck:
       test: ["CMD", "mosquitto_sub", "-h", "127.0.0.1", "-t", "$$SYS/broker/version", "-C", "1", "-W", "3"]
@@ -82,6 +105,10 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+
+secrets:
+  mqtt_password:
+    environment: MQTT_PASSWORD
 
 volumes:
   mosquitto-data:

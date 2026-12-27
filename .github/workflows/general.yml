@@ -44,6 +44,12 @@ jobs:
       - name: Run tests
         run: cargo test
 
+      - name: Test MQTT login and password rotation
+        run: sh scripts/test_mqtt_password.sh
+
+      - name: Test venue MQTT certificate issuance and renewal
+        run: sh scripts/test_mqtt_cert.sh
+
       - name: Test database backup and recovery
         run: |
           cargo test -p xtask

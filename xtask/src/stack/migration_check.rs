@@ -1,11 +1,9 @@
-use crate::project::project_root;
 use anyhow::{Context, Result, bail};
 use std::process::{Command, Stdio};
 
-pub(super) fn run() -> Result<()> {
-    let output = Command::new("docker")
+pub(super) fn run(mut compose: Command) -> Result<()> {
+    let output = compose
         .args([
-            "compose",
             "run",
             "--rm",
             "--no-deps",
@@ -20,7 +18,6 @@ pub(super) fn run() -> Result<()> {
             "migrate",
             "info",
         ])
-        .current_dir(project_root()?)
         .stderr(Stdio::inherit())
         .output()
         .context("could not run sqlx migrate info")?;

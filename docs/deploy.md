@@ -24,10 +24,13 @@ Create the local configuration:
 
 ```bash
 cp .env.example .env
+chmod 600 .env
 ```
 
-Replace `POSTGRES_PASSWORD` in `.env` with a URL-safe local password, then
-check the tools and configuration:
+Set `POSTGRES_PASSWORD` to a URL-safe database password and `MQTT_PASSWORD`
+to a separate password for the RDNs.
+
+Check the tools and configuration:
 
 ```bash
 cargo xtask stack doctor
@@ -71,16 +74,121 @@ Existing players and matches can make the event totals larger than these fixture
 
 ## MQTT broker
 
-Local clients can connect to `127.0.0.1:1883`. Set `MQTT_PORT` in `.env` to
-change the host port. Containers on the Compose network use `mosquitto:1883`.
-The broker accepts anonymous connections, so the host port is limited to
-loopback. Configure authentication before opening it to the field network.
+RDNs use native MQTT over TLS at the venue and secure WebSockets through
+Cloudflare. Both connections carry MQTT messages on the same topics. By
+default, Compose publishes the broker's ports only on the host's loopback
+address.
+
+Local tools can connect anonymously over TCP at `127.0.0.1:1883`. Set
+`MQTT_PORT` in `.env` to change the host port. Containers use `mosquitto:1883`.
+Keep this listener private.
 
 Run `docker compose ps mosquitto` to check broker health. Mosquitto saves
 persistent sessions, queued messages, and retained messages in the
 `mosquitto-data` volume on clean shutdown and every 30 seconds. A crash can
 lose changes since the last save. Clients must resume the same persistent
 session to receive queued messages.
+
+### Connect RDNs
+
+For firmware setup and a connection test, see
+[Connect an ESP32 to Alleycat over MQTT](interfacing.md#connect-an-esp32-to-alleycat-over-mqtt).
+
+Both startup commands create or update the shared `alleycat` account on the MQTT broker
+using `MQTT_PASSWORD` from `.env`. An exported `MQTT_PASSWORD` in your shell
+takes precedence. A temporary container hashes the password. Only the hash
+goes to the broker.
+
+Give each RDN the username `alleycat`, the password for its server and a unique
+MQTT client ID, such as `rdn-a1b2c3d4e5f6`. Keep the ID stable across
+reconnects and reboots. If two devices use the same ID, Mosquitto disconnects
+the first one. Adding a device requires no changes on the server.
+
+Anyone with the shared login can read and publish to all application topics.
+To rotate the password, change `MQTT_PASSWORD` in `.env` and rerun the same
+`cargo xtask stack start` or `cargo xtask stack start venue` command. Update
+every device that uses the login. The new password applies on the next
+connection. Devices already connected can stay connected until they disconnect.
+
+#### At the venue
+
+Connect the server to the venue network and prepare `.env` as described in
+[Deploy locally](#deploy-locally). On the Mac or Linux server running Docker,
+start the stack with this command.
+
+```bash
+cargo xtask stack start venue
+```
+
+The command looks for a single private IPv4 address on an active Ethernet
+or Wi-Fi interface, starts the broker and prints the URL for the RDNs.
+It doesn't save the detected address in `.env`. Use this command each time
+you deploy at the venue.
+
+If the server has multiple addresses or uses an interface the command
+doesn't recognize, choose the address the RDNs can reach. For example,
+a Linux server might have its LAN address on a network bridge.
+
+```bash
+MQTT_VENUE_IP=192.168.1.10 cargo xtask stack start venue
+```
+
+To reuse an address, set `MQTT_VENUE_IP` in `.env`. A value exported in your
+shell takes precedence. Only `cargo xtask stack start venue` uses this
+override. Ordinary stack starts keep MQTT on localhost even with a saved IP.
+
+On first use, the venue deployment creates a private certificate authority
+(CA) and signs a broker certificate for the selected IP. When `xtask` creates
+a new CA, it reminds you to share the public certificate with the firmware
+team. Certificate generation works offline with the stack images already
+available.
+
+1. Give the firmware team the venue login and **only the public certificate**
+   `.mqtt-tls/ca.crt` from the repository root.
+   Never distribute `.mqtt-tls/ca.key` to devices.
+2. Configure each RDN to trust that CA and connect to the printed URL,
+   such as `mqtts://192.168.1.10:8883`. Verify the certificate against the configured
+   IP and set the device clock before checking validity dates. Each RDN still
+   needs the venue login and a unique client ID.
+
+Back up `.mqtt-tls/` securely. It survives a stack database reset and is
+excluded from Git, Docker builds and database backups. Restore it before
+starting on a replacement host so existing devices keep trusting the broker.
+If the broker has a certificate but the CA certificate or its matching
+private key is missing, startup stops. Restore the CA from backup.
+
+Each venue start through `xtask` checks the one-year broker certificate and
+reloads Mosquitto. It replaces the certificate when the IP changes, when
+the certificate is invalid or missing, or within 30 days of expiry. Run the
+command before each event and at least once during the renewal window for
+a continuously running venue. Routine broker certificate renewal leaves
+the CA unchanged.
+
+When the ten-year CA has 90 days or less remaining, venue startup prints
+its expiry date. Replace the CA and distribute its new public certificate
+to every RDN before the final 30 days. With 30 days or less remaining,
+venue startup stops. These checks run only when you start the venue stack.
+
+Address detection runs only at startup. If the router changes the server's
+IP, update or remove any `MQTT_VENUE_IP` override. Run
+`cargo xtask stack start venue` again and give the RDNs the new URL. The
+new broker certificate uses the same CA, so the RDNs keep their existing
+trust certificate.
+
+Run `cargo xtask stack start` to return to normal deployment mode and
+disable local network access to MQTT.
+
+#### Through Cloudflare
+
+Run `cargo xtask stack start`. On the API hostname, add a tunnel rule for
+path `^/mqtt$` pointing to `http://127.0.0.1:9001` before the general API
+rule. If you set `MQTT_WS_PORT`, use that port in the rule. Cloudflare handles
+TLS and forwards WebSocket connections to Mosquitto on the same host.
+The rule stays in place across deployments.
+
+Connect the RDN to `wss://<api-hostname>/mqtt` on port 443. Verify the
+server certificate and hostname. If verification fails, keep the connection
+closed and report the error.
 
 ## Manage the local stack
 
