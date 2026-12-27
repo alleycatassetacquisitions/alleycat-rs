@@ -13,6 +13,7 @@ pub fn configure_documentation(config: &mut web::ServiceConfig, mut api: OpenApi
     config
         .route("/", web::get().to(api_index))
         .route("/docs", web::get().to(redoc_page))
+        .route("/docs/mqtt", web::get().to(mqtt_docs))
         .route("/docs/device-apis", web::get().to(device_apis))
         .route("/docs/device-apis.css", web::get().to(device_apis_css))
         .route("/docs/device_api.proto", web::get().to(device_proto))
@@ -26,6 +27,12 @@ async fn api_index() -> HttpResponse {
     HttpResponse::Ok()
         .content_type("text/html; charset=utf-8")
         .body(include_str!("../../static/index.html"))
+}
+
+async fn mqtt_docs() -> HttpResponse {
+    HttpResponse::Ok()
+        .content_type("text/html; charset=utf-8")
+        .body(include_str!("../../static/mqtt.html"))
 }
 
 async fn device_apis() -> HttpResponse {

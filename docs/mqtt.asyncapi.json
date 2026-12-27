@@ -1,0 +1,47 @@
+{
+  "asyncapi": "3.0.0",
+  "info": {
+    "title": "Alleycat MQTT echo",
+    "version": "1.0.0",
+    "description": "Check the round trip through Mosquitto and the Rust server without an active event. QoS 0 means a probe can be lost. Retry with a fresh value."
+  },
+  "channels": {
+    "ping": {
+      "address": "test/{rdn}/ping",
+      "parameters": {"rdn": {"$ref": "#/components/parameters/rdn"}},
+      "messages": {"bytes": {"$ref": "#/components/messages/bytes"}}
+    },
+    "pong": {
+      "address": "test/{rdn}/pong",
+      "parameters": {"rdn": {"$ref": "#/components/parameters/rdn"}},
+      "messages": {"bytes": {"$ref": "#/components/messages/bytes"}}
+    }
+  },
+  "operations": {
+    "receivePing": {
+      "action": "receive",
+      "channel": {"$ref": "#/channels/ping"},
+      "description": "The RDN publishes a fresh probe with retain disabled. The Rust server subscribes to test/+/ping.",
+      "bindings": {"mqtt": {"qos": 0, "retain": false, "bindingVersion": "0.2.0"}}
+    },
+    "sendPong": {
+      "action": "send",
+      "channel": {"$ref": "#/channels/pong"},
+      "description": "The Rust server publishes the exact bytes it received. The requesting RDN subscribes to its own reply topic.",
+      "bindings": {"mqtt": {"qos": 0, "retain": false, "bindingVersion": "0.2.0"}}
+    }
+  },
+  "components": {
+    "parameters": {
+      "rdn": {"description": "The RDN’s stable MQTT client ID, such as rdn-02. Use one nonempty topic level without /, + or #. The ID routes the reply and does not authenticate the sender."}
+    },
+    "messages": {
+      "bytes": {
+        "contentType": "application/octet-stream",
+        "description": "Raw bytes, including zero bytes. No text encoding or Protobuf envelope.",
+        "payload": {"type": "string", "format": "binary"}
+      }
+    }
+  },
+  "x-example": "Subscribe to test/rdn-02/pong and wait for SUBACK. Send 00 ff 42 (hex) to test/rdn-02/ping. Expect 00 ff 42 on test/rdn-02/pong. Measure elapsed time on the RDN."
+}

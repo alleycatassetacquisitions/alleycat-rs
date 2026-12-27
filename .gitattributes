@@ -12,3 +12,4 @@
 # `cargo xtask docs proto` generates the device API reference from the .proto
 # file. The server embeds the resulting HTML.
 /static/device-apis/index.html linguist-generated=true
+/static/mqtt.html linguist-generated=true

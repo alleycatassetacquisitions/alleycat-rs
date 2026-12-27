@@ -7,6 +7,18 @@ use sqlx::postgres::{PgConnectOptions, PgSslMode};
 pub struct Settings {
     pub database: DatabaseSettings,
     pub application: ApplicationSettings,
+    pub mqtt: Option<MqttSettings>,
+}
+
+#[derive(serde::Deserialize, Clone)]
+pub struct MqttSettings {
+    pub url: String,
+    #[serde(default = "default_mqtt_password_file")]
+    pub password_file: std::path::PathBuf,
+}
+
+fn default_mqtt_password_file() -> std::path::PathBuf {
+    "/run/secrets/mqtt_backend_password".into()
 }
 
 #[derive(serde::Deserialize, Clone)]

@@ -136,6 +136,7 @@ pub async fn spawn_app() -> TestApp {
         let mut c = get_configuration().expect("Failed to read configuration.");
         c.database.database_name = format!("alleycat_test_{}", Uuid::new_v4());
         c.application.port = 0;
+        c.mqtt = None;
         c
     };
 

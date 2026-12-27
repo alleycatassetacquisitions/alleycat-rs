@@ -28,7 +28,8 @@ chmod 600 .env
 ```
 
 Set `POSTGRES_PASSWORD` to a URL-safe database password and `MQTT_PASSWORD`
-to a separate password for the RDNs.
+to a separate password for the RDNs. The stack creates the server password
+automatically.
 
 Check the tools and configuration:
 
@@ -79,7 +80,7 @@ Cloudflare. Both connections carry MQTT messages on the same topics. By
 default, Compose publishes the broker's ports only on the host's loopback
 address.
 
-Local tools can connect anonymously over TCP at `127.0.0.1:1883`. Set
+Local tools can use the same credentials over TCP at `127.0.0.1:1883`. Set
 `MQTT_PORT` in `.env` to change the host port. Containers use `mosquitto:1883`.
 Keep this listener private.
 
@@ -104,11 +105,43 @@ MQTT client ID, such as `rdn-a1b2c3d4e5f6`. Keep the ID stable across
 reconnects and reboots. If two devices use the same ID, Mosquitto disconnects
 the first one. Adding a device requires no changes on the server.
 
-Anyone with the shared login can read and publish to all application topics.
+The broker allows anonymous clients to read only the broker version for
+health checks. The shared login can publish pings and read pongs for any
+RDN. Only the server login, `backend`, can read pings and publish pongs.
+Other topics are denied. Client IDs select a reply topic and grant no privileges.
+
+On first startup, the setup container generates a random backend password
+in the private `mqtt-backend` volume. The Rust server mounts it read-only.
+Mosquitto receives only the hash. Restarts and RDN password changes reuse
+the same server password. Removing the volume causes the next stack start
+to generate a new one.
+
+Outside Compose, leave both MQTT settings unset to run HTTP alone. To enable
+MQTT, set `APP_MQTT__URL=mqtt://127.0.0.1:1883` and point
+`APP_MQTT__PASSWORD_FILE` at a private file containing the backend password.
+The file defaults to `/run/secrets/mqtt_backend_password`. An unreadable or
+empty file prevents startup. If the broker goes offline, HTTP stays available
+while the server retries the MQTT connection.
+
 To rotate the password, change `MQTT_PASSWORD` in `.env` and rerun the same
 `cargo xtask stack start` or `cargo xtask stack start venue` command. Update
 every device that uses the login. The new password applies on the next
 connection. Devices already connected can stay connected until they disconnect.
+
+#### Verify the echo service
+
+Export the RDN password as `MQTT_PASSWORD` and replace the example addresses
+with your own. The probe simulates one RDN per address. It subscribes all
+clients before sending any pings, checks the reply bytes and reports the
+round-trip time for each client. Use a single address to test one transport.
+
+```sh
+cargo xtask mqtt probe mqtts://192.168.1.X:8883 wss://api.example.org/mqtt --ca .mqtt-tls/ca.crt
+```
+
+For a disposable local test, run `cargo xtask mqtt test` with Docker
+running. It tests TLS and loopback WebSockets, restarts only its own broker
+and checks for stale and forged replies after stopping its server.
 
 #### At the venue
 

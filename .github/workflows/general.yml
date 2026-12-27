@@ -44,6 +44,12 @@ jobs:
       - name: Run tests
         run: cargo test
 
+      - name: Check MQTT reference
+        run: cargo xtask docs mqtt --check
+
+      - name: Test MQTT echo
+        run: cargo xtask mqtt test
+
       - name: Test MQTT login and password rotation
         run: sh scripts/test_mqtt_password.sh
 

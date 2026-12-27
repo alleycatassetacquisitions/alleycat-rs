@@ -12,3 +12,12 @@ and served at `/docs/device-apis`. Normal application builds use the committed H
 
 Run `cargo xtask docs proto --check` to check for stale output without rewriting it.
 CI runs the same check.
+
+## MQTT topics
+
+Edit [the AsyncAPI source](../../../docs/mqtt.asyncapi.json) and run
+`cargo xtask docs mqtt`. Commit the generated `static/mqtt.html` alongside
+the source. The server embeds the page at `/docs/mqtt`.
+
+CI runs `cargo xtask docs mqtt --check` to detect stale output without
+rewriting it. Neither command needs Docker.

@@ -8,6 +8,5 @@ async fn main() -> Result<(), std::io::Error> {
     init_subscriber(subscriber);
     let configuration = get_configuration().expect("Failed to read configuration.");
     let application = Application::build(configuration).await?;
-    application.run_until_stopped().await?;
-    Ok(())
+    application.run_until_stopped().await
 }

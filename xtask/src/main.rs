@@ -4,6 +4,7 @@ mod database;
 mod db;
 mod docs;
 mod env;
+mod mqtt;
 mod native;
 mod project;
 mod seed;
@@ -21,12 +22,17 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Check MQTT connectivity and echo replies.
+    Mqtt {
+        #[command(subcommand)]
+        command: mqtt::Command,
+    },
     /// Create migrations and verify database maintenance operations.
     Db {
         #[command(subcommand)]
         command: db::Command,
     },
-    /// Generate the device API documentation.
+    /// Generate the device and MQTT documentation.
     Docs {
         #[command(subcommand)]
         command: docs::Command,
@@ -57,6 +63,7 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
+        Command::Mqtt { command } => mqtt::run(command),
         Command::Db { command } => db::run(command),
         Command::Docs { command } => docs::run(command),
         Command::Native { command } => native::run(command),
