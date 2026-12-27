@@ -30,6 +30,7 @@ rand = "0.8"
 serde_json = "1"
 
 [dependencies]
+mqtt5 = { version = "0.55", default-features = false }
 deunicode = "1.6.2"
 utoipa = { version = "5", features = ["actix_extras", "jiff_0_2", "uuid"] }
 utoipa-actix-web = "0.1"

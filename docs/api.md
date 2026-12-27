@@ -16,3 +16,18 @@ contracts are maintained in the `.proto` comments. This README covers setup and
 operations rather than duplicating that reference.
 
 For regeneration and CI checks, see [documentation maintenance](../xtask/src/docs/README.md).
+
+## MQTT topics
+
+Edit the [AsyncAPI source](mqtt.asyncapi.json) for the [MQTT reference](http://localhost:8000/docs/mqtt).
+The operations describe the Rust server’s perspective. The MQTT bindings
+carry QoS and retain settings. The small HTML renderer keeps the topic
+parameters, delivery settings and example visible together offline.
+
+See [documentation maintenance](../xtask/src/docs/README.md#mqtt-topics) for generation and CI checks.
+
+For a Protobuf topic, set the message content type to `application/protobuf`
+and use message `externalDocs.url` to link to the generated message anchor
+such as `/docs/device-apis#alleycat.device.DevicePlayerResponse`. AsyncAPI
+can express that link. Extend the echo renderer to display it when adding
+the first such topic. Keep field definitions and validation in the proto.

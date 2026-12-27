@@ -37,18 +37,7 @@ pub(super) fn generate(check: bool) -> Result<()> {
             bail!("protobuf documentation generator failed: {status}");
         }
         let html = localize(fs::read_to_string(output.join("index.html"))?)?;
-        let destination = root.join("static/device-apis/index.html");
-        if check {
-            if fs::read_to_string(&destination).ok().as_deref() != Some(html.as_str()) {
-                bail!("device API documentation is stale; run cargo xtask docs proto");
-            }
-            println!("Device API documentation is current.");
-        } else {
-            fs::create_dir_all(destination.parent().unwrap())?;
-            fs::write(&destination, html)?;
-            println!("Generated {}", destination.display());
-        }
-        Ok(())
+        super::publish("proto", "static/device-apis/index.html", html, check)
     })();
     let _ = fs::remove_dir_all(&output);
     result

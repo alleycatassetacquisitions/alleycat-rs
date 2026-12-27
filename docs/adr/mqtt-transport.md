@@ -17,6 +17,11 @@ registering them on the broker. Each RDN supplies a stable, unique client ID
 for its MQTT session. Any device with the login can claim another device's
 ID, and revoking access requires rotating the shared password.
 
+The Rust server uses a separate login so an RDN cannot publish its own
+server replies. The broker grants access by login, since the client chooses
+its own ID. Echo probes run independently of events so operators can check
+connectivity before registration opens.
+
 ## References
 
 - [Broker setup](../deploy.md#mqtt-broker)

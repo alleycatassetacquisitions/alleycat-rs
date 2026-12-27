@@ -8,6 +8,8 @@ services:
     secrets:
       - mqtt_password
     volumes:
+      # This unused directory in the setup image is writable by mosquitto.
+      - mqtt-backend:/mosquitto/log
       - mosquitto-data:/mosquitto/data
     entrypoint: ["/bin/sh", "-ec"]
     command:
@@ -15,8 +17,22 @@ services:
         umask 077
         password=$$(cat /run/secrets/mqtt_password)
         : "$${password:?Set MQTT_PASSWORD in .env}"
+        file=/mosquitto/log/mqtt_backend_password
+        if [ ! -e "$$file" ]; then
+          backend=$$(head -c 32 /dev/urandom | base64)
+          [ "$${#backend}" -eq 44 ]
+          printf '%s' "$$backend" > "$$file.tmp"
+          mv "$$file.tmp" "$$file"
+        fi
+        backend=$$(cat "$$file")
+        : "$${backend:?Empty MQTT backend password}"
+        if [ "$$backend" = "$$password" ]; then
+          echo "Choose distinct MQTT passwords" >&2
+          exit 1
+        fi
         touch /mosquitto/data/passwords
         printf '%s\n' "$$password" "$$password" | mosquitto_passwd /mosquitto/data/passwords alleycat
+        printf '%s\n' "$$backend" "$$backend" | mosquitto_passwd /mosquitto/data/passwords backend
 
   mosquitto:
     image: eclipse-mosquitto:2.1.4-alpine
@@ -85,13 +101,18 @@ services:
       target: runtime
     restart: unless-stopped
     depends_on:
+      mqtt-password:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
     ports:
       - "${APP_PORT:-8000}:8000"
+    volumes:
+      - mqtt-backend:/run/secrets:ro
     environment:
+      APP_MQTT__URL: mqtt://mosquitto:1883
       APP_ENVIRONMENT: production
       APP_DATABASE__HOST: postgres
       APP_DATABASE__PORT: 5432
@@ -111,5 +132,6 @@ secrets:
     environment: MQTT_PASSWORD
 
 volumes:
+  mqtt-backend:
   mosquitto-data:
   postgres-data:

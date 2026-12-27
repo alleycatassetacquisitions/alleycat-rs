@@ -28,11 +28,19 @@ so the operator can switch profiles without reflashing the ESP32.
 4. Once connected, subscribe to the topics you need. After a reconnect,
    restore any subscriptions the broker didn't preserve.
 
-To test the connection, subscribe to a temporary topic such as
-`test/rdn-02/echo`. Wait for the broker to confirm the subscription, then
-publish `hello` to that topic with retain disabled. Receiving `hello` back
-confirms the ESP32 can send and receive through the broker. Repeat with the
-other profile. This test doesn't require a response from the Rust server.
+### Check the Rust server
+
+A connection acknowledgment only confirms that Mosquitto accepted your login.
+Use the [MQTT echo reference](http://localhost:8000/docs/mqtt) on your API host
+to test the server. For example, on `rdn-02` with ESP-MQTT:
+
+1. Subscribe to `test/rdn-02/pong` at QoS 0. Wait for the matching
+   `MQTT_EVENT_SUBSCRIBED` before sending anything.
+2. Generate a fresh 16-byte nonce, record the local time, then call
+   `esp_mqtt_client_publish(client, "test/rdn-02/ping", (const char *)nonce, 16, 0, 0)`.
+3. On `MQTT_EVENT_DATA`, check the topic, length and all 16 bytes. Ignore
+   unrelated replies. If nothing matches within five seconds, report a timeout
+   and retry with a new nonce. Repeat on both connection profiles.
 
 ## API documentation
 

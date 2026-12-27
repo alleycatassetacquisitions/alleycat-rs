@@ -1,4 +1,5 @@
 use crate::configuration::{DatabaseSettings, Settings};
+use crate::mqtt;
 use crate::routes::{self, VersionInfo, configure_documentation};
 use actix_web::dev::Server;
 use actix_web::{App, HttpServer, web};
@@ -39,11 +40,13 @@ pub fn run(listener: TcpListener, db_pool: PgPool) -> Result<Server, std::io::Er
 
 pub struct Application {
     port: u16,
-    server: Server,
+    http: Server,
+    mqtt: Option<mqtt::Server>,
 }
 
 impl Application {
     pub async fn build(configuration: Settings) -> Result<Self, std::io::Error> {
+        let mqtt = configuration.mqtt.map(mqtt::Server::build).transpose()?;
         let connection_pool = get_connection_pool(&configuration.database);
         let address = format!(
             "{}:{}",
@@ -51,8 +54,8 @@ impl Application {
         );
         let listener = TcpListener::bind(address)?;
         let port = listener.local_addr().unwrap().port();
-        let server = run(listener, connection_pool)?;
-        Ok(Self { port, server })
+        let http = run(listener, connection_pool)?;
+        Ok(Self { port, http, mqtt })
     }
 
     pub fn port(&self) -> u16 {
@@ -60,6 +63,37 @@ impl Application {
     }
 
     pub async fn run_until_stopped(self) -> Result<(), std::io::Error> {
-        self.server.await
+        let Some(mut mqtt) = self.mqtt else {
+            return self.http.await;
+        };
+
+        // Actix handles process signals. Keep MQTT available while HTTP drains.
+        tokio::select! {
+            result = self.http => {
+                mqtt.disconnect().await;
+                result
+            }
+            result = mqtt.run() => result,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::configuration::{MqttSettings, get_configuration};
+
+    #[tokio::test]
+    async fn missing_mqtt_credentials_fail_before_binding_http() {
+        let mut settings = get_configuration().unwrap();
+        settings.application.host = "invalid host".into();
+        settings.mqtt = Some(MqttSettings {
+            url: "mqtt://127.0.0.1:1883".into(),
+            password_file: std::env::temp_dir().join(uuid::Uuid::new_v4().to_string()),
+        });
+        let Err(error) = Application::build(settings).await else {
+            panic!("application started without MQTT credentials");
+        };
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
     }
 }

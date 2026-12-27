@@ -1,0 +1,9 @@
+topic read $SYS/broker/version
+
+user alleycat
+topic write test/+/ping
+topic read test/+/pong
+
+user backend
+topic read test/+/ping
+topic write test/+/pong

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alleycat MQTT echo</title>
+<style>
+body { max-width: 44rem; margin: 3rem auto; padding: 0 1rem; font: 1rem/1.6 system-ui; color: #222 }
+h2 { margin-top: 2rem; border-bottom: 1px solid #ccc }
+</style>
+<a href="/">Alleycat API</a>
+<h1>Alleycat MQTT echo</h1>
+<p>Check the round trip through Mosquitto and the Rust server without an active event. QoS 0 means a probe can be lost. Retry with a fresh value.</p>
+<p><b>{rdn}</b> — The RDN’s stable MQTT client ID, such as rdn-02. Use one nonempty topic level without /, + or #. The ID routes the reply and does not authenticate the sender.</p>
+<h2><code>test/{rdn}/ping</code></h2>
+<p>The RDN publishes a fresh probe with retain disabled. The Rust server subscribes to test/+/ping.</p>
+<p>QoS 0 · Retain false · <code>application/octet-stream</code></p>
+<p>Raw bytes, including zero bytes. No text encoding or Protobuf envelope.</p>
+<h2><code>test/{rdn}/pong</code></h2>
+<p>The Rust server publishes the exact bytes it received. The requesting RDN subscribes to its own reply topic.</p>
+<p>QoS 0 · Retain false · <code>application/octet-stream</code></p>
+<p>Raw bytes, including zero bytes. No text encoding or Protobuf envelope.</p>
+<h2>Example</h2>
+<p>Subscribe to test/rdn-02/pong and wait for SUBACK. Send 00 ff 42 (hex) to test/rdn-02/ping. Expect 00 ff 42 on test/rdn-02/pong. Measure elapsed time on the RDN.</p>
+</html>
