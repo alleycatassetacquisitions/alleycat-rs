@@ -1,4 +1,4 @@
-use crate::helpers::{assert_json, spawn_app, spawn_app_with_event};
+use crate::helpers::{assert_json, assert_text_error, spawn_app, spawn_app_with_event};
 use serde_json::json;
 
 async fn assert_registration_conflict(response: reqwest::Response, message: &str) {
@@ -10,7 +10,7 @@ async fn assert_registration_conflict(response: reqwest::Response, message: &str
 #[tokio::test]
 async fn register_player_returns_a_200_for_valid_json() {
     let app = spawn_app_with_event().await;
-    let body = json!({"name": "le guin", "email": "ursula_le_guin@gmail.com"});
+    let body = json!({"name": "  Le Guin\t", "email": "ursula_le_guin@gmail.com"});
     let response = app.post_players(body).await;
 
     let created: serde_json::Value = assert_json(response, 200).await;
@@ -19,7 +19,7 @@ async fn register_player_returns_a_200_for_valid_json() {
         .await
         .expect("Failed to fetch saved subscription.");
 
-    assert_eq!(saved.name, "le guin");
+    assert_eq!(saved.name, "Le Guin");
     assert_eq!(saved.email, Some("ursula_le_guin@gmail.com".to_string()));
     assert_eq!(saved.pdn_code.len(), 4);
     assert!(saved.pdn_code.chars().all(|c| c.is_ascii_digit()));
@@ -80,6 +80,22 @@ async fn registration_rejects_form_data_and_malformed_json_without_creating_play
         .await
         .unwrap();
     assert_eq!(count, 0);
+}
+
+#[tokio::test]
+async fn registration_explains_unsupported_characters_without_allocating_a_pin() {
+    let app = spawn_app_with_event().await;
+    let response = app.post_players(json!({"name": "José"})).await;
+    let message = assert_text_error(response, 400).await;
+    assert!(message.contains("printable ASCII"));
+
+    let response = app.post_players(json!({"name": "Jose (Ace)"})).await;
+    let message = assert_text_error(response, 400).await;
+    assert!(message.contains("( )"));
+
+    let response = app.post_players(json!({"name": "Jose"})).await;
+    let player: serde_json::Value = assert_json(response, 200).await;
+    assert_eq!(player["pdn_code"], "0001");
 }
 
 #[tokio::test]
@@ -152,7 +168,7 @@ async fn allocation_skips_reserved_and_used_codes_and_rolls_back_on_duplicate_na
         .unwrap();
     assert_eq!(app.post_players(json!({"name": "Nyx"})).await.status(), 200);
     assert_registration_conflict(
-        app.post_players(json!({"name": "Nyx"})).await,
+        app.post_players(json!({"name": " Nyx "})).await,
         "Player name already exists in the active event",
     )
     .await;

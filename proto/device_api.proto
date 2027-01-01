@@ -3,42 +3,35 @@ syntax = "proto3";
 package alleycat.device;
 
 // Response for GET /device/players/by-pin/{pin}, application/protobuf.
-// No request body. The path PIN is exactly four ASCII digits, including leading
-// zeros, and is resolved in the active event. Invalid PIN format returns 400;
-// no active event or no matching player returns 404. Errors are plain text.
-// Includes inactive registrations, without exposing their status. Email, PIN,
-// event ID, creation time, and active status are not part of this response.
-// Current PDN display profile: control characters become ?, then display strings
-// are transliterated to ASCII. Unknown characters and any remaining non-printable
-// output become ?. The result is truncated to 255 bytes. Only printable ASCII
-// (0x20-0x7E) is sent; no null terminator is sent.
-// Stored names are unchanged. Display text may be empty or collide after conversion;
-// use UUIDs for identity. Firmware using C strings needs room for a terminator.
-// UUIDs are exactly 16 bytes in RFC 9562 network byte order: the byte pairs of
-// the canonical hexadecimal UUID, with hyphens removed (not little-endian GUIDs).
+// Send no request body. Supply exactly four ASCII digits in the path, including leading zeros.
+// An invalid PIN format returns 400. No active event or no matching player in that event returns 404. Errors are plain text.
+// Results include inactive registrations and omit email, PIN, event ID, creation time, and active status.
+// Names entered through the API contain 1–255 printable ASCII characters (one byte each).
+// Names have no null terminator. Firmware using C strings must reserve one extra byte and add the terminator.
+// Use UUIDs for identity. Each UUID is exactly 16 bytes in RFC 9562 network byte order.
+// Read the byte pairs of the canonical hexadecimal UUID in order, skipping hyphens. Do not use little-endian GUID encoding.
 message DevicePlayerResponse {
   reserved 2, 3, 5, 8;
   reserved "event_id", "pdn_code", "created_at_unix_ms", "active";
 
   // Player UUID. Stable for this registration.
   bytes id = 1;
-  // Current player display name, using the PDN display profile above.
+  // Current player name.
   string name = 4;
   // Current team UUID, absent when unassigned. Not a match-time snapshot.
   optional bytes team_id = 6;
-  // Current team name using the PDN display profile; absent when unassigned.
+  // Current team name. Absent when unassigned.
   optional string team_name = 7;
-  // Current assignments in categories with send_to_devices=true, ordered by the
-  // original category name then category UUID. At most one affiliation per category.
-  // Unassigned and disabled categories are omitted. May be empty; there is no fixed
-  // count limit. Names reflect current renames and use the PDN display profile.
+  // Current assignments in categories with send_to_devices=true, ordered by
+  // category name then category UUID. At most one affiliation per category.
+  // Unassigned and disabled categories are omitted. The list may be empty and
+  // has no fixed count limit.
   // These are membership details, not permissions or match-time scoring snapshots.
   repeated DevicePlayerAffiliation affiliations = 9;
 }
 
-// One current player assignment. Categories and affiliations belong to the
-// player's event. UUIDs use the 16-byte representation and names use the PDN
-// display profile described in DevicePlayerResponse. Use UUIDs for identity.
+// One current player assignment. The category and affiliation belong to the player's event.
+// Names and UUIDs follow the same rules as in DevicePlayerResponse.
 message DevicePlayerAffiliation {
   // Category UUID.
   bytes category_id = 1;

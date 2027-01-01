@@ -69,10 +69,10 @@ fn membership(category: &Value, affiliation: &Value) -> Value {
 #[tokio::test]
 async fn category_device_visibility_is_opt_in_and_does_not_change_staff_assignments() {
     let app = spawn_app_with_event().await;
-    let player = register_player(&app, "José").await;
-    let category = category(&app, "Café").await;
+    let player = register_player(&app, "Jose").await;
+    let category = category(&app, "Cafe").await;
     assert_eq!(category["send_to_devices"], false);
-    let affiliation = affiliation(&app, &category, &"Æ".repeat(128)).await;
+    let affiliation = affiliation(&app, &category, "Corvid Alliance").await;
     let staff = assign(&app, &player, &category, affiliation["id"].clone()).await;
     let device_path = format!(
         "/device/players/by-pin/{}",
@@ -92,7 +92,7 @@ async fn category_device_visibility_is_opt_in_and_does_not_change_staff_assignme
             )
             .await;
         let updated: Value = assert_json(response, 200).await;
-        assert_eq!(updated["name"], "Café");
+        assert_eq!(updated["name"], "Cafe");
         assert_eq!(updated["send_to_devices"], enabled);
         let listed: Value = assert_json(app.get(&categories_path()).await, 200).await;
         assert_eq!(listed, json!([updated]));
@@ -115,10 +115,7 @@ async fn category_device_visibility_is_opt_in_and_does_not_change_staff_assignme
                 affiliation["id"]
             );
             assert_eq!(assignment.category_name, "Cafe");
-            assert_eq!(
-                assignment.affiliation_name,
-                format!("{}A", "AE".repeat(127))
-            );
+            assert_eq!(assignment.affiliation_name, "Corvid Alliance");
         } else {
             assert!(device.affiliations.is_empty());
         }
@@ -126,17 +123,17 @@ async fn category_device_visibility_is_opt_in_and_does_not_change_staff_assignme
         assert_eq!(current_staff, staff);
     }
 
-    // Renaming preserves the setting; the UI may still store Unicode names.
+    // Renaming preserves the setting.
     let response = app
         .request_json(
             Method::PATCH,
             &category_path(&category),
-            json!({"name": "Renamé"}),
+            json!({"name": "Renamed"}),
         )
         .await;
     let renamed: Value = assert_json(response, 200).await;
     assert_eq!(renamed["send_to_devices"], true);
-    assert_eq!(renamed["name"], "Renamé");
+    assert_eq!(renamed["name"], "Renamed");
 
     let explicit: Value = assert_json(
         app.request_json(
@@ -156,6 +153,8 @@ async fn category_device_visibility_is_opt_in_and_does_not_change_staff_assignme
         json!({"send_to_devices": "true"}),
         json!({"name": null}),
         json!({"name": " ", "send_to_devices": false}),
+        json!({"name": "Café", "send_to_devices": false}),
+        json!({"name": "<Faction>", "send_to_devices": false}),
     ] {
         assert_text_error(
             app.request_json(Method::PATCH, &category_path(&category), body)
@@ -372,6 +371,18 @@ async fn catalog_edits_reject_invalid_fields_missing_parents_and_name_conflicts(
     // JSON extraction and immutable parent fields through the management routes.
     for (method, path, body, status) in [
         (Method::POST, categories_path(), json!({"name": " "}), 400),
+        (
+            Method::PATCH,
+            affiliation_path.clone(),
+            json!({"name": "{Corvid}"}),
+            400,
+        ),
+        (
+            Method::POST,
+            affiliations_path(&faction),
+            json!({"name": "Æsir"}),
+            400,
+        ),
         (
             Method::POST,
             affiliations_path(&faction),

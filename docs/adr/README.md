@@ -61,7 +61,7 @@ and whether still-relevant rationale was lost during consolidation.
 | Topic | Question it answers |
 | --- | --- |
 | [Device inventory and inspections](device-inventory-and-inspections.md) | Why keep device identities and typed inspection snapshots across events? |
-| [Device player lookups](device-player-lookups.md) | Why give PDNs a separate, filtered response and convert display text at the boundary? |
+| [Device player lookups](device-player-lookups.md) | Why restrict names to printable ASCII and give PDNs a separate, filtered response? |
 | [Event affiliations](event-affiliations.md) | Why let each event define optional membership categories independently of gameplay roles? |
 | [Event API scope](event-api-scope.md) | Which operations follow the active event, and why are there exceptions? |
 | [MQTT transport](mqtt-transport.md) | Why do RDNs connect differently at the venue and through Cloudflare? |

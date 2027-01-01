@@ -29,7 +29,7 @@ async fn players_can_edit_clear_and_restore_fields_without_changing_identity() {
         .request_json(
             Method::PATCH,
             &path,
-            json!({"name": "Alex Updated", "team_id": first_team["id"], "active": false}),
+            json!({"name": "\tAlex Updated ", "team_id": first_team["id"], "active": false}),
         )
         .await;
     let updated: Value = assert_json(response, 200).await;
@@ -88,8 +88,9 @@ async fn invalid_updates_and_conflicts_leave_the_player_unchanged() {
         json!({}),
         json!({"name": null}),
         json!({"name": " "}),
+        json!({"name": "José", "active": false}),
         json!({"name": "a\u{0000}"}),
-        json!({"name": "a".repeat(257)}),
+        json!({"name": "a".repeat(256)}),
         json!({"email": "bad"}),
         json!({"active": null}),
         json!({"active": "false"}),

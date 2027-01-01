@@ -96,6 +96,8 @@ async fn invalid_names_and_missing_resources_do_not_mutate_teams() {
         json!({"name": null}),
         json!({"name": 1}),
         json!({"name": ""}),
+        json!({"name": "Run\tners"}),
+        json!({"name": "Run/Walk"}),
         json!({"name": " \t\n\u{2003}"}),
         json!({"name": "bad\u{0000}name"}),
         json!({"name": "Valid", "event_id": event}),
@@ -134,31 +136,28 @@ async fn name_length_is_checked_for_creation_and_rename() {
     app.activate_new_event().await;
     let path = "/teams";
 
-    // Four-byte characters also fit at the limit; count scalars, not UTF-8 bytes.
-    for (created_char, renamed_char) in [("a", "b"), ("🦀", "🐈")] {
-        let name = created_char.repeat(256);
-        let response = app
-            .request_json(Method::POST, path, json!({"name": name}))
-            .await;
-        let created: Value = assert_json(response, 201).await;
-        assert_eq!(created["name"], name);
-        let rename = format!("{path}/{}", created["id"].as_str().unwrap());
-        let name = renamed_char.repeat(256);
-        let response = app
-            .request_json(Method::PATCH, &rename, json!({"name": name}))
-            .await;
-        let renamed: Value = assert_json(response, 200).await;
-        assert_eq!(renamed["name"], name);
+    let name = "a".repeat(255);
+    let response = app
+        .request_json(Method::POST, path, json!({"name": name}))
+        .await;
+    let created: Value = assert_json(response, 201).await;
+    assert_eq!(created["name"], name);
+    let rename = format!("{path}/{}", created["id"].as_str().unwrap());
+    let name = "b".repeat(255);
+    let response = app
+        .request_json(Method::PATCH, &rename, json!({"name": name}))
+        .await;
+    let renamed: Value = assert_json(response, 200).await;
+    assert_eq!(renamed["name"], name);
 
-        let before = teams(&app).await;
-        for (method, target) in [(Method::POST, path), (Method::PATCH, rename.as_str())] {
-            let response = app
-                .request_json(method, target, json!({"name": created_char.repeat(257)}))
-                .await;
-            assert_eq!(response.status(), 400);
-        }
-        assert_eq!(teams(&app).await, before);
+    let before = teams(&app).await;
+    for (method, target) in [(Method::POST, path), (Method::PATCH, rename.as_str())] {
+        let response = app
+            .request_json(method, target, json!({"name": "a".repeat(256)}))
+            .await;
+        assert_eq!(response.status(), 400);
     }
+    assert_eq!(teams(&app).await, before);
 }
 
 #[tokio::test]

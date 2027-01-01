@@ -1,17 +1,16 @@
 use super::PlayerResponse;
 use crate::domain::{NewPlayer, PlayerEmail, PlayerName};
 use crate::events::lock_active_event;
+use crate::routes::helpers::DisplayName;
 use crate::routes::helpers::errors::database_error;
-use actix_web::post;
-use actix_web::{HttpResponse, web};
+use actix_web::{HttpResponse, error, post, web};
 use jiff::Timestamp;
 use sqlx::PgPool;
 use uuid::Uuid;
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
 pub struct RegisterPlayer {
-    /// Nonblank name, at most 256 graphemes; cannot contain null characters or / ( ) \" < > \\ { }.
-    #[schema(example = "Alex")]
+    #[schema(value_type = DisplayName)]
     name: String,
     /// Optional valid email address.
     #[schema(example = "alex@example.com")]
@@ -23,7 +22,11 @@ impl TryFrom<RegisterPlayer> for NewPlayer {
 
     fn try_from(value: RegisterPlayer) -> Result<Self, Self::Error> {
         let name = PlayerName::parse(value.name)?;
-        let email = value.email.map(PlayerEmail::parse).transpose()?;
+        let email = value
+            .email
+            .map(PlayerEmail::parse)
+            .transpose()
+            .map_err(|_| "Invalid email address")?;
         Ok(NewPlayer { email, name })
     }
 }
@@ -33,7 +36,7 @@ impl TryFrom<RegisterPlayer> for NewPlayer {
     description = "Creates a player in the active event and allocates a four-digit PDN sequentially, skipping reserved and already assigned codes. New players have no team (team_id is null) and no affiliations (affiliations is an empty array). Send application/json with name and optional email. Email may be omitted or null.",
     request_body(content = RegisterPlayer, content_type = "application/json", example = json!({"name": "Alex", "email": "alex@example.com"})),
     responses((status = 200, description = "Registered player with assigned PIN, email, team details, and status", body = PlayerResponse),
-        (status = 400, description = "Invalid JSON or Content-Type, or missing or invalid name or email"),
+        (status = 400, description = "Invalid JSON or Content-Type, or missing or invalid name or email. Name and email validation errors return a plain-text explanation."),
         (status = 409, description = "No active event, duplicate name in the active event, or no PDN codes remaining. Text body without a Content-Type header.", body = String, content_type = "text/plain"),
         (status = 500, description = "Database operation failed", body = String, content_type = "text/plain"))
 )]
@@ -52,7 +55,7 @@ pub async fn register_player(
 ) -> HttpResponse {
     let new_player = match body.0.try_into() {
         Ok(player) => player,
-        Err(_) => return HttpResponse::BadRequest().finish(),
+        Err(message) => return error::ErrorBadRequest(message).error_response(),
     };
     match insert_player(&pool, &new_player).await {
         Ok(player) => HttpResponse::Ok().json(player),
