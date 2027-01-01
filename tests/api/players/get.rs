@@ -55,26 +55,25 @@ async fn lookup_by_id_or_pin_uses_the_active_event_and_device_responses_omit_ema
         .status(),
         200
     );
-    assert_eq!(
-        app.request_json(
+    let team_name = "T".repeat(255);
+    let response = app
+        .request_json(
             Method::PATCH,
             &format!("/teams/{}", team["id"].as_str().unwrap()),
-            json!({"name": "Renaméd\tteam"})
+            json!({"name": team_name}),
         )
-        .await
-        .status(),
-        200
-    );
+        .await;
+    assert_eq!(response.status(), 200);
     let device =
         DevicePlayerResponse::decode(app.get(&device_path).await.bytes().await.unwrap()).unwrap();
     assert_eq!(
         Uuid::from_slice(device.team_id.as_deref().unwrap()).unwrap(),
         Uuid::parse_str(team["id"].as_str().unwrap()).unwrap()
     );
-    assert_eq!(device.team_name.as_deref(), Some("Renamed?team"));
+    assert_eq!(device.team_name.as_deref(), Some(team_name.as_str()));
     let response = app.get(&pin_path).await;
     let by_pin: Value = assert_json(response, 200).await;
-    assert_eq!(by_pin["team_name"], "Renaméd\tteam");
+    assert_eq!(by_pin["team_name"], team_name);
     assert_eq!(by_pin["email"], first["email"]);
 
     app.activate_new_event().await;

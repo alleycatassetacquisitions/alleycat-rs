@@ -374,7 +374,7 @@ Case is ignored. Omit if unknown; an empty string is invalid. </p></td>
 
 
         <h3 id="alleycat.device.DevicePlayerAffiliation">DevicePlayerAffiliation</h3>
-        <p>One current player assignment. Categories and affiliations belong to the</p><p>player's event. UUIDs use the 16-byte representation and names use the PDN</p><p>display profile described in DevicePlayerResponse. Use UUIDs for identity.</p>
+        <p>One current player assignment. The category and affiliation belong to the player's event.</p><p>Names and UUIDs follow the same rules as in DevicePlayerResponse.</p>
 
 
           <table class="field-table">
@@ -419,7 +419,7 @@ Case is ignored. Omit if unknown; an empty string is invalid. </p></td>
 
 
         <h3 id="alleycat.device.DevicePlayerResponse">DevicePlayerResponse</h3>
-        <p>Response for GET /device/players/by-pin/{pin}, application/protobuf.</p><p>No request body. The path PIN is exactly four ASCII digits, including leading</p><p>zeros, and is resolved in the active event. Invalid PIN format returns 400;</p><p>no active event or no matching player returns 404. Errors are plain text.</p><p>Includes inactive registrations, without exposing their status. Email, PIN,</p><p>event ID, creation time, and active status are not part of this response.</p><p>Current PDN display profile: control characters become ?, then display strings</p><p>are transliterated to ASCII. Unknown characters and any remaining non-printable</p><p>output become ?. The result is truncated to 255 bytes. Only printable ASCII</p><p>(0x20-0x7E) is sent; no null terminator is sent.</p><p>Stored names are unchanged. Display text may be empty or collide after conversion;</p><p>use UUIDs for identity. Firmware using C strings needs room for a terminator.</p><p>UUIDs are exactly 16 bytes in RFC 9562 network byte order: the byte pairs of</p><p>the canonical hexadecimal UUID, with hyphens removed (not little-endian GUIDs).</p>
+        <p>Response for GET /device/players/by-pin/{pin}, application/protobuf.</p><p>Send no request body. Supply exactly four ASCII digits in the path, including leading zeros.</p><p>An invalid PIN format returns 400. No active event or no matching player in that event returns 404. Errors are plain text.</p><p>Results include inactive registrations and omit email, PIN, event ID, creation time, and active status.</p><p>Names entered through the API contain 1–255 printable ASCII characters (one byte each).</p><p>Names have no null terminator. Firmware using C strings must reserve one extra byte and add the terminator.</p><p>Use UUIDs for identity. Each UUID is exactly 16 bytes in RFC 9562 network byte order.</p><p>Read the byte pairs of the canonical hexadecimal UUID in order, skipping hyphens. Do not use little-endian GUID encoding.</p>
 
 
           <table class="field-table">
@@ -439,7 +439,7 @@ Case is ignored. Omit if unknown; an empty string is invalid. </p></td>
                   <td>name</td>
                   <td><a href="#string">string</a></td>
                   <td></td>
-                  <td><p>Current player display name, using the PDN display profile above. </p></td>
+                  <td><p>Current player name. </p></td>
                 </tr>
 
                 <tr>
@@ -453,17 +453,17 @@ Case is ignored. Omit if unknown; an empty string is invalid. </p></td>
                   <td>team_name</td>
                   <td><a href="#string">string</a></td>
                   <td>optional</td>
-                  <td><p>Current team name using the PDN display profile; absent when unassigned. </p></td>
+                  <td><p>Current team name. Absent when unassigned. </p></td>
                 </tr>
 
                 <tr>
                   <td>affiliations</td>
                   <td><a href="#alleycat.device.DevicePlayerAffiliation">DevicePlayerAffiliation</a></td>
                   <td>repeated</td>
-                  <td><p>Current assignments in categories with send_to_devices=true, ordered by the
-original category name then category UUID. At most one affiliation per category.
-Unassigned and disabled categories are omitted. May be empty; there is no fixed
-count limit. Names reflect current renames and use the PDN display profile.
+                  <td><p>Current assignments in categories with send_to_devices=true, ordered by
+category name then category UUID. At most one affiliation per category.
+Unassigned and disabled categories are omitted. The list may be empty and
+has no fixed count limit.
 These are membership details, not permissions or match-time scoring snapshots. </p></td>
                 </tr>
 

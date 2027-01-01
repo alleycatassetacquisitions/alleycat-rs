@@ -1,4 +1,6 @@
+use crate::domain::validate_display_name;
 use crate::events::get_active_event_id;
+use crate::routes::helpers::DisplayName;
 use crate::routes::helpers::errors::{ApiError, ApiResult};
 use crate::routes::write_in_active_event;
 use actix_web::{HttpResponse, error, get, patch, post, web};
@@ -14,11 +16,11 @@ pub(super) fn configure(config: &mut ServiceConfig) {
         .service(list_teams);
 }
 
+/// Team names are case-sensitive and unique within the event.
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TeamName {
-    /// After trimming: 1–256 Unicode scalar values, without null characters.
-    /// Unique within the event (case-sensitive).
+    #[schema(value_type = DisplayName)]
     name: String,
 }
 
@@ -27,17 +29,6 @@ pub struct TeamResponse {
     id: Uuid,
     event_id: Uuid,
     name: String,
-}
-
-fn validate_name(name: &str) -> actix_web::Result<()> {
-    let name = name.trim();
-    // At most 1,024 UTF-8 bytes, safely below the unique index's entry limit.
-    if name.is_empty() || name.chars().count() > 256 || name.contains('\0') {
-        return Err(error::ErrorBadRequest(
-            "Team name must contain 1–256 Unicode scalar values after trimming and no null characters",
-        ));
-    }
-    Ok(())
 }
 
 fn duplicate_name(error: sqlx::Error) -> ApiError {
@@ -54,7 +45,7 @@ fn team_error(error: ApiError) -> actix_web::Error {
 
 #[utoipa::path(
     tag = "Teams", summary = "Create a team in the active event",
-    description = "Uses the active event; returns 409 when none is selected. Names follow the TeamName rules. Creates no player memberships.",
+    description = "Uses the active event; returns 409 when none is selected. Creates no player memberships.",
     request_body(content = TeamName, example = json!({"name": "Runners"})),
     responses(
         (status = 201, description = "Team created", body = TeamResponse),
@@ -68,7 +59,7 @@ pub async fn create_team(
     body: web::Json<TeamName>,
     pool: web::Data<PgPool>,
 ) -> actix_web::Result<HttpResponse> {
-    validate_name(&body.name)?;
+    let name = validate_display_name(&body.name).map_err(error::ErrorBadRequest)?;
     let team = write_in_active_event(&pool, async |connection, event_id| {
         sqlx::query_as!(
             TeamResponse,
@@ -76,7 +67,7 @@ pub async fn create_team(
          SELECT id, $2 FROM events WHERE id = $1
          RETURNING id, event_id, name",
             event_id,
-            body.name.trim()
+            name
         )
         .fetch_one(connection)
         .await
@@ -89,7 +80,7 @@ pub async fn create_team(
 
 #[utoipa::path(
     tag = "Teams", summary = "Rename a team",
-    description = "Requires name, following the TeamName rules. The team must belong to the active event; returns 409 when no event is selected. Preserves its ID and memberships; renaming to its current name succeeds.",
+    description = "The team must belong to the active event; returns 409 when no event is selected. Preserves its ID and memberships; renaming to its current name succeeds.",
     params(
         ("id" = Uuid, Path, description = "Team ID")
     ),
@@ -108,7 +99,7 @@ pub async fn rename_team(
     body: web::Json<TeamName>,
     pool: web::Data<PgPool>,
 ) -> actix_web::Result<HttpResponse> {
-    validate_name(&body.name)?;
+    let name = validate_display_name(&body.name).map_err(error::ErrorBadRequest)?;
     let id = *path;
     let team = write_in_active_event(&pool, async |connection, event_id| {
         let team = sqlx::query_as!(
@@ -117,7 +108,7 @@ pub async fn rename_team(
          RETURNING id, event_id, name",
             event_id,
             id,
-            body.name.trim()
+            name
         )
         .fetch_optional(connection)
         .await

@@ -1,4 +1,6 @@
+use crate::domain::validate_display_name;
 use crate::events::lock_active_event;
+use crate::routes::helpers::DisplayName;
 use crate::routes::helpers::errors;
 use actix_web::{HttpResponse, error, get, patch, post, web};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -16,35 +18,19 @@ pub(super) fn configure(config: &mut ServiceConfig) {
         .service(list_affiliations);
 }
 
+/// Affiliation names are case-sensitive and unique within the category.
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AffiliationName {
-    /// Trimmed before saving. Requires 1–256 Unicode scalar values, without null characters.
-    /// Names are case-sensitive and unique within their event (categories) or category (affiliations).
+    #[schema(value_type = DisplayName)]
     name: String,
 }
 
-impl AffiliationName {
-    fn validated(&self) -> actix_web::Result<&str> {
-        validate_name(&self.name)
-    }
-}
-
-fn validate_name(name: &str) -> actix_web::Result<&str> {
-    let name = name.trim();
-    if name.is_empty() || name.chars().count() > 256 || name.contains('\0') {
-        return Err(error::ErrorBadRequest(
-            "Name must contain 1–256 Unicode scalar values after trimming and no null characters",
-        ));
-    }
-    Ok(name)
-}
-
+/// Category names are case-sensitive and unique within the event.
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateAffiliationCategory {
-    /// Trimmed before saving. Requires 1–256 Unicode scalar values, without null characters.
-    /// Names are case-sensitive and unique within their event.
+    #[schema(value_type = DisplayName)]
     name: String,
     /// Include this category's assignments in device player lookups. Defaults to false.
     #[serde(default)]
@@ -55,9 +41,8 @@ pub struct CreateAffiliationCategory {
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateAffiliationCategory {
-    /// Same validation as creation. Omission preserves the name; null is rejected.
     #[serde(default, deserialize_with = "present")]
-    #[schema(nullable = false)]
+    #[schema(value_type = DisplayName, nullable = false)]
     name: Option<String>,
     /// Include this category's assignments in device player lookups.
     /// Omission preserves the setting; null is rejected.
@@ -133,7 +118,7 @@ pub async fn create_affiliation_category(
     pool: web::Data<PgPool>,
 ) -> actix_web::Result<HttpResponse> {
     let (mut transaction, event_id) = begin_active_event(pool.get_ref()).await?;
-    let name = validate_name(&body.name)?;
+    let name = validate_display_name(&body.name).map_err(error::ErrorBadRequest)?;
     let result = sqlx::query_as!(
         AffiliationCategoryResponse,
         "INSERT INTO affiliation_categories (event_id, name, send_to_devices) SELECT id, $2, $3 FROM events WHERE id = $1 RETURNING id, event_id, name, send_to_devices",
@@ -170,7 +155,12 @@ pub async fn update_affiliation_category(
     if body.name.is_none() && body.send_to_devices.is_none() {
         return Err(error::ErrorBadRequest("Supply name or send_to_devices"));
     }
-    let name = body.name.as_deref().map(validate_name).transpose()?;
+    let name = body
+        .name
+        .as_deref()
+        .map(validate_display_name)
+        .transpose()
+        .map_err(error::ErrorBadRequest)?;
     let result = sqlx::query_as!(
         AffiliationCategoryResponse,
         "UPDATE affiliation_categories SET name = COALESCE($3, name), send_to_devices = COALESCE($4, send_to_devices) WHERE event_id = $1 AND id = $2 RETURNING id, event_id, name, send_to_devices",
@@ -212,7 +202,7 @@ pub async fn list_affiliation_categories(
 
 #[utoipa::path(
     tag = "Affiliations", summary = "Create an affiliation",
-    description = "Creates an operator-defined affiliation in a category belonging to the active event. Returns 409 when no event is active. Uses AffiliationName validation. Creates no player assignments and grants no gameplay behavior.",
+    description = "Creates an operator-defined affiliation in a category belonging to the active event. Returns 409 when no event is active. Creates no player assignments and grants no gameplay behavior.",
     params(("category_id" = Uuid, Path, description = "Category ID")),
     request_body(content = AffiliationName, example = json!({"name": "Corvid Alliance"})),
     responses(
@@ -231,7 +221,7 @@ pub async fn create_affiliation(
 ) -> actix_web::Result<HttpResponse> {
     let category_id = *path;
     let (mut transaction, event_id) = begin_active_event(pool.get_ref()).await?;
-    let name = body.validated()?;
+    let name = validate_display_name(&body.name).map_err(error::ErrorBadRequest)?;
     let result = sqlx::query_as!(
         AffiliationResponse,
         "INSERT INTO affiliations (event_id, category_id, name) SELECT event_id, id, $3 FROM affiliation_categories WHERE event_id = $1 AND id = $2 RETURNING id, event_id, category_id, name",
@@ -247,7 +237,7 @@ pub async fn create_affiliation(
 
 #[utoipa::path(
     tag = "Affiliations", summary = "Rename an affiliation",
-    description = "Uses the active event; returns 409 when none is selected. Requires name, following AffiliationName validation. Preserves the ID and player assignments. Event and category cannot be changed; unknown fields are rejected. Renaming to the current name succeeds. No deletion endpoint is provided.",
+    description = "Uses the active event; returns 409 when none is selected. Preserves the ID and player assignments. Event and category cannot be changed; unknown fields are rejected. Renaming to the current name succeeds. No deletion endpoint is provided.",
     params(("category_id" = Uuid, Path, description = "Category ID"),
         ("id" = Uuid, Path, description = "Affiliation ID")),
     request_body(content = AffiliationName, example = json!({"name": "Corvid Alliance"})),
@@ -267,7 +257,7 @@ pub async fn rename_affiliation(
 ) -> actix_web::Result<HttpResponse> {
     let (category_id, id) = path.into_inner();
     let (mut transaction, event_id) = begin_active_event(pool.get_ref()).await?;
-    let name = body.validated()?;
+    let name = validate_display_name(&body.name).map_err(error::ErrorBadRequest)?;
     let result = sqlx::query_as!(
         AffiliationResponse,
         "UPDATE affiliations SET name = $4 WHERE event_id = $1 AND category_id = $2 AND id = $3 RETURNING id, event_id, category_id, name",
@@ -319,25 +309,4 @@ pub async fn list_affiliations(
     .map_err(database_error)?;
     transaction.commit().await.map_err(database_error)?;
     Ok(HttpResponse::Ok().json(result))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::AffiliationName;
-
-    #[test]
-    fn names_are_trimmed_and_bounded_in_unicode_scalars() {
-        for name in [" Faction ".to_owned(), "🦾".repeat(256)] {
-            let body = AffiliationName { name };
-            assert_eq!(body.validated().unwrap(), body.name.trim());
-        }
-        for name in [
-            "".to_owned(),
-            " \t\n".to_owned(),
-            "a\0b".to_owned(),
-            "🦾".repeat(257),
-        ] {
-            assert!(AffiliationName { name }.validated().is_err());
-        }
-    }
 }

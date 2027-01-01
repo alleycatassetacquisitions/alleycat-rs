@@ -8,23 +8,28 @@ not registration contact details. Include affiliation IDs for stable identity
 and names to avoid a second management lookup; let operators filter categories
 so devices receive only what they need.
 
-Apply current-PDN display constraints when constructing the response. Limited
-memory and ASCII displays should not destroy stored Unicode names that other
-clients or future devices can use. Server-side conversion also guarantees safe
-output when a client bypasses UI guidance. Use the existing transliteration
-library rather than maintain custom language tables, and one current-device
-profile rather than negotiate capabilities for variants we do not yet have.
+Trim surrounding whitespace when creating or renaming players, teams,
+affiliations, and affiliation categories so padding cannot distinguish names.
+Require printable ASCII because the PDN uses that subset of TenFatGuys for
+normal text. Each character takes one byte, so the API can enforce the PDN's
+byte limit when users enter a name. All four name types share the same
+punctuation restrictions. Apply the same rules to hidden categories since
+operators can enable them later.
+
+Return names exactly as stored so users see the same spelling on the device
+and in the staff UI. Enforcing the rules on writes gives every client a chance
+to correct a name before saving it. Keep Unicode support in the database so we
+can relax the rules for future devices without changing the schema. Anyone
+writing directly to the database must respect the same display limits.
 
 Raw UUID bytes reduce size without the collision risk of shortened hashes.
-Transliterated names can become empty or identical, so identity must still use
-UUIDs. Per-string limits do not bound the whole response or firmware allocation;
-affiliation counts and device storage remain separate constraints. Future devices
-can use a different profile while existing firmware retains its guarantees.
+Use UUIDs for identity because names can change. Limiting each name does not
+bound the whole response or the memory needed to hold all affiliations.
 
 ## References
 
 - [Device contract](../../proto/device_api.proto)
-- [PDN display conversion](../../src/routes/helpers/device_display.rs)
+- [Shared name validation](../../src/domain/display_name.rs)
 - [Player lookups](../../src/routes/players/get.rs)
 - [Affiliation management](../../src/routes/affiliations.rs)
 - [Event affiliations](event-affiliations.md)

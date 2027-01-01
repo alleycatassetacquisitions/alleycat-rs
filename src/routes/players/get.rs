@@ -1,6 +1,5 @@
 use super::{PlayerAffiliation, PlayerResponse};
 use crate::proto::alleycat::device::{DevicePlayerAffiliation, DevicePlayerResponse};
-use crate::routes::helpers::device_display::display_text;
 use crate::routes::helpers::errors::database_error;
 use crate::routes::helpers::pagination::{Pagination, PaginationQuery};
 use crate::routes::helpers::protobuf::ProtobufBody;
@@ -151,7 +150,7 @@ pub async fn get_player_by_pin(
 
 #[utoipa::path(
     tag = "Players", summary = "Get device player details by PIN (protobuf)",
-    description = "Returns binary alleycat.device.DevicePlayerResponse from the active event, including inactive registrations. Only affiliations in categories enabled for devices are included. Preserve leading zeros in the path PIN. GET has no request body. See /docs/device-apis#alleycat.device.DevicePlayerResponse for fields, UUID encoding, and PDN display constraints.",
+    description = "Returns binary alleycat.device.DevicePlayerResponse from the active event, including inactive registrations. Only affiliations in categories enabled for devices are included. Preserve leading zeros in the path PIN. GET has no request body. See /docs/device-apis#alleycat.device.DevicePlayerResponse for fields, UUID encoding, and how names are returned.",
     params(("pin" = String, Path, description = "Exactly four ASCII digits, e.g. 0001")),
     responses((status = 200, description = "Device player details", body = inline(ProtobufBody), content_type = "application/protobuf"),
         (status = 400, description = "Invalid PIN format", body = String, content_type = "text/plain"),
@@ -189,18 +188,18 @@ pub async fn get_device_player_by_pin(
     .ok_or_else(|| error::ErrorNotFound("Player not found in the active event"))?;
     let message = DevicePlayerResponse {
         id: row.id.as_bytes().to_vec(),
-        name: display_text(&row.name),
+        name: row.name,
         team_id: row.team_id.map(|id| id.as_bytes().to_vec()),
-        team_name: row.team_name.as_deref().map(display_text),
+        team_name: row.team_name,
         affiliations: row
             .affiliations
             .0
             .into_iter()
             .map(|assignment| DevicePlayerAffiliation {
                 category_id: assignment.category_id.as_bytes().to_vec(),
-                category_name: display_text(&assignment.category_name),
+                category_name: assignment.category_name,
                 affiliation_id: assignment.affiliation_id.as_bytes().to_vec(),
-                affiliation_name: display_text(&assignment.affiliation_name),
+                affiliation_name: assignment.affiliation_name,
             })
             .collect(),
     };
